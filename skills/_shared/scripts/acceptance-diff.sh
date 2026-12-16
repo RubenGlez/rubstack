@@ -46,7 +46,13 @@ testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|
 # so removing one is not a removed line and deleting a marked test is.
 modifier = re.compile(r"\.(?:fails?|failing|skip)\s*\(")
 standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)")
-norm = lambda l: " ".join(standalone.sub("", modifier.sub("(", l)).split())
+# Playwright's in-body form, test.fail() or test.skip(cond, 'why'): a statement
+# whose first argument is not a test name.
+inline = re.compile(r"""^\s*(?:test|it)(?:\.\w+)*\.(?:fails?|skip)\s*\(\s*(?!['"`])""")
+def norm(l):
+    if inline.search(l):
+        return ""
+    return " ".join(standalone.sub("", modifier.sub("(", l)).split())
 
 def name(m):
     return next(g for g in m.groups()[1:] if g)

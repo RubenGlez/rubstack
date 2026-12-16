@@ -348,6 +348,14 @@ t_diff_flags_deleted_pending_test() {
     && printf "test('given b', () => expect(b()).toBe(1))\n" > tests/acceptance/x.spec.ts \
     && ! out=$(bash "$DIFF" HEAD) && grep -q "WEAKENED .*x.spec.ts: removed or changed: test('given a'" <<<"$out")
 }
+t_diff_inline_marker_removed_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test('given a', async () => {\n  test.fail();\n  expect(a()).toBe(1)\n})\n" > tests/acceptance/x.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given a', async () => {\n  expect(a()).toBe(1)\n})\n" > tests/acceptance/x.spec.ts \
+    && out=$(bash "$DIFF" HEAD) && grep -q '^DONE .*x.spec.ts' <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -355,6 +363,7 @@ check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
 check "acceptance-diff compares a renamed file with its old path" t_diff_flags_renamed_weakening
 check "acceptance-diff flags a marker moved to another test" t_diff_flags_moved_marker
 check "acceptance-diff flags a deleted pending test"     t_diff_flags_deleted_pending_test
+check "acceptance-diff accepts removing an in-body test.fail()" t_diff_inline_marker_removed_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 
