@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-16
+
+- Cloud sessions in public repos install doctier again: the SessionStart hook reads the latest release from the git tag list, because the session proxy refuses the GitHub API call the installer used, which left `.rubstack/` encrypted.
+
 ## 0.2.0 — 2026-12-16
 
 The code is the documentation, and the plugin gets smaller. Following [pstack](https://github.com/cursor/plugins/tree/main/pstack), skills stop writing engineering docs: what can be checked becomes a check or a script, and why lives in the commit that made the choice. Product intent stays in `.rubstack/product/`.
