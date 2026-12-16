@@ -42,9 +42,14 @@ setup_doctier() {
   if ! command -v doctier >/dev/null 2>&1; then
     # Prefer installing doctier in the environment's setup script (cached with
     # the container); this is the fallback when that wasn't done.
+    # The installer asks api.github.com for the latest release, which a cloud
+    # session's proxy refuses; the tag list over git is reachable.
+    local version
+    version=$(git ls-remote --tags --refs https://github.com/RubenGlez/doctier 2>/dev/null \
+      | sed -n 's|.*refs/tags/v||p' | sort -V | tail -1)
     mkdir -p "$HOME/.local/bin"
     if curl -fsSL --max-time 30 https://raw.githubusercontent.com/RubenGlez/doctier/main/install.sh \
-         | DOCTIER_INSTALL="$HOME/.local/bin" sh >/dev/null 2>&1; then
+         | DOCTIER_VERSION="$version" DOCTIER_INSTALL="$HOME/.local/bin" sh >/dev/null 2>&1; then
       export PATH="$HOME/.local/bin:$PATH"
     fi
     if ! command -v doctier >/dev/null 2>&1; then
