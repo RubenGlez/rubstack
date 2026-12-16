@@ -31,7 +31,7 @@ Where to start:
 - **Code but no docs:** `/product-plan` (it reads the codebase first). Scattered docs: `/migrate-docs` first.
 - **New feature on a shipped product:** `/evolve`, then `/dev-plan`.
 - **Bug fix, tweak, small feature:** `/task`. It escalates to `/evolve` if the change is bigger than it looked.
-- **Not sure:** `/next-step`.
+- **Not sure:** start a session; the status box at the top names the next skill.
 
 | Skill | What it does | Writes |
 |---|---|---|
@@ -52,9 +52,7 @@ Where to start:
 | Skill | What it does |
 |---|---|
 | `/task` | One small change as a verified slice, with its tests changed alongside; playbooks for bugs, refactors and perf |
-| `/review-diff` | Reviews a diff against repo standards and against the feature's acceptance tests |
 | `/interrogate` | Adversaries try to break a change; only findings proven by a run count |
-| `/next-step` | Recommends the next skill from the repo, tests and docs |
 | `/why` | Answers why the code is the way it is from commits, PRs and checks |
 | `/migrate-docs` | Moves product docs into `.rubstack/product/` and dissolves engineering docs into tests, checks and commits; fleet mode for many repos |
 | `/handoff` | Writes a handoff document so the next session can continue |

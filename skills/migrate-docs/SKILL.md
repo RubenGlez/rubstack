@@ -1,6 +1,6 @@
 ---
 name: migrate-docs
-description: Discover all documentation in the repo; move product intent into `.rubstack/product/` and dissolve engineering docs (architecture notes, ADRs, feature specs, QA reports, glossaries) into acceptance tests, checks and commit bodies. Also moves a harness `.harness/` doc store to `.rubstack/` and aligns storage with visibility: plaintext in private repos, doctier encryption only in public ones. Use on any existing project to adopt the rubstack workflow, or on one still carrying `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `CONTEXT.md`.
+description: Discover all documentation in the repo; move product intent into `.rubstack/product/` and dissolve engineering docs (architecture notes, ADRs, feature specs, QA reports, glossaries) into acceptance tests, checks and commit bodies. Also aligns storage with visibility: plaintext in private repos, doctier encryption only in public ones. Use on any existing project to adopt the rubstack workflow, or on one still carrying `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `CONTEXT.md`.
 ---
 
 # Migrate Docs
@@ -12,15 +12,13 @@ description: Discover all documentation in the repo; move product intent into `.
 Before discovering anything, check where the docs live and whether their storage matches the repo's visibility ([../_shared/doc-store.md](../_shared/doc-store.md): plaintext in private repos, doctier only in public ones). Find the visibility as that file describes, then:
 
 ```bash
-if [ -d .harness ]; then echo harness-store
-elif [ -d .rubstack ] && [ -z "$(git ls-files .rubstack)" ]; then echo untracked-store
+if [ -d .rubstack ] && [ -z "$(git ls-files .rubstack)" ]; then echo untracked-store
 elif [ -f .doctier.yml ]; then echo doctier-store
 fi
 ```
 
 | State | Private repo | Public repo |
 |---|---|---|
-| `harness-store` — set up with the harness plugin | "Moving a harness `.harness/` store" in [REFERENCE.md](REFERENCE.md), private branch: move it and drop doctier | Same recipe, public branch: move it and keep it encrypted |
 | `untracked-store` — `.rubstack/` exists but isn't in git | "Tracking an untracked `.rubstack/` in a private repo" | "Adopting doctier on a public repo with an untracked `.rubstack/`" |
 | `doctier-store` | "Dropping doctier from a private repo" | Already correct; nothing to do |
 
@@ -184,6 +182,6 @@ When asked to migrate many repos (or "all my repos"), run the sweep as a structu
 1. **Enumerate** — `gh repo list --limit 200 --json name,isPrivate,isArchived,url` (in a cloud session, `list_repos` and `add_repo`; see [../_shared/github-access.md](../_shared/github-access.md)). Drop archived repos, apply the visibility filter the user asked for, and add any repos they named explicitly.
 2. **Ask the scope questions once**, up front, for the whole fleet: adoption-only vs full doc migration, commit-only vs push, and which edge-case repos to include or skip. Do not re-ask per repo.
 3. **Locate or clone** each repo locally. `git pull --ff-only` any that are behind; a repo with a dirty working tree pauses that repo (see the precondition), not the fleet.
-4. **Classify each repo** by visibility and Step 0 state. Store-only changes (`harness-store`, `untracked-store`, a private `doctier-store`) need no per-repo plan confirmation — they move storage, not content. Repos with no `.rubstack/`, scattered docs, or engineering docs to dissolve get full Steps 1–9, and the Step 3 plan confirmation still applies per repo (batch the plans into one message where practical). A public repo already on doctier, on `.rubstack/`, and with nothing to dissolve is skipped and reported as such.
+4. **Classify each repo** by visibility and Step 0 state. Store-only changes (`untracked-store`, a private `doctier-store`) need no per-repo plan confirmation — they move storage, not content. Repos with no `.rubstack/`, scattered docs, or engineering docs to dissolve get full Steps 1–9, and the Step 3 plan confirmation still applies per repo (batch the plans into one message where practical). A public repo already on doctier, on `.rubstack/`, and with nothing to dissolve is skipped and reported as such.
 5. **Prove the flow on one repo of each kind first** (private and public: migrate, commit, push, verify the stored blobs on the remote), then batch the rest with the same recipe. Verify every repo independently — prose in private repos, ciphertext plus `doctier check` in public ones — never assume a repeat run worked because the first one did.
 6. **Report one summary table**: repo, visibility, action taken, storage (plain/encrypted) and file count, sync state, and anything skipped with the reason.

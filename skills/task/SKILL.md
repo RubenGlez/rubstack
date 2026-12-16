@@ -41,6 +41,7 @@ Implement only this change, entry point through to storage:
 Batch size is one, so verify directly (the /implement-vs-/qa split doesn't apply here):
 - Run static checks (typecheck, build, lint)
 - Run the narrowest test that covers the change, then the acceptance suite. For a bug, write the failing test first
+- Run [`acceptance-diff.sh`](../_shared/scripts/acceptance-diff.sh) against the base branch. A `WEAKENED` line is allowed only for a Behavior change, with the reason in the commit body
 - Exercise the change where it runs if a runtime is available: Playwright MCP for web, Argent MCP for an iOS simulator or Android emulator, the shell for a CLI. Passing static checks is not a reason to skip this ([prove-it-works](../_shared/principles/prove-it-works.md))
 
 Not verified → not done. Don't hand unverified changes back.

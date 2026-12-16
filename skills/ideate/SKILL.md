@@ -52,7 +52,7 @@ Produce a verdict:
 
 ### Doc store setup (once per repo)
 
-Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): private repos keep `.rubstack/` in plaintext, public repos encrypt it with doctier. Skip it if `.rubstack/` is already tracked. If the repo still has a harness `.harness/` store, or an untracked `.rubstack/`, run `/migrate-docs` first.
+Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): private repos keep `.rubstack/` in plaintext, public repos encrypt it with doctier. Skip it if `.rubstack/` is already tracked. If `.rubstack/` exists but is untracked, run `/migrate-docs` first.
 
 ### Write `.rubstack/product/idea.md`
 

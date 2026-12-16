@@ -99,12 +99,9 @@ if bad:
 PY
 }
 
-# Claude Code only, and the doc store is .rubstack/. .harness may only appear
-# in the migration itself or in lines that send the user to /migrate-docs.
+# Claude Code only, and the doc store is .rubstack/.
 t_no_stale_refs() {
-  ! grep -rniE 'codex|opencode|runtime-parallelism|update\.sh|setup\.sh' "$ROOT/skills" "$ROOT/scripts" \
-  && ! grep -rn '\.harness' "$ROOT/skills" "$ROOT/scripts" \
-       | grep -v -e 'skills/migrate-docs/' -e 'migrate-docs' -e 'scripts/hooks/rubstack-status.sh'
+  ! grep -rniE 'codex|opencode|runtime-parallelism|update\.sh|setup\.sh|\.harness/' "$ROOT/skills" "$ROOT/scripts"
 }
 
 t_no_macos_only() { ! grep -rnE 'launchctl|launchd|pbcopy|osascript|/Library/' "$ROOT/skills" "$ROOT/scripts"; }
@@ -121,15 +118,15 @@ t_doctier_only_via_doc_store() {
 # name them.
 t_no_engineering_docs() {
   ! grep -rnE '\.rubstack/(engineering|adr|qa)|CONTEXT\.md' "$ROOT/skills" \
-      | grep -v -e 'skills/migrate-docs/' -e 'skills/next-step/' -e '_shared/doc-store.md'
+      | grep -v -e 'skills/migrate-docs/' -e '_shared/doc-store.md'
 }
 
-# The status hook and the acceptance-test convention must agree on what a
+# The scripts and the acceptance-test convention must agree on what a
 # pending test looks like.
 t_pending_pattern_shared() {
-  local hook_re
-  hook_re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$HOOKS/rubstack-status.sh")
-  [ -n "$hook_re" ] && grep -qF "grep -rlE '$hook_re'" "$ROOT/skills/_shared/acceptance-tests.md"
+  local re
+  re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$ROOT/skills/_shared/scripts/acceptance-lib.sh")
+  [ -n "$re" ] && grep -qF "grep -rlE '$re'" "$ROOT/skills/_shared/acceptance-tests.md"
 }
 
 # README is the user-facing map: every skill has a row, every row a skill.
@@ -163,11 +160,11 @@ check "Every SKILL.md has name and description"        t_frontmatter
 check "README has one row per skill"                    t_readme_lists_skills
 check "Skills that call gh link github-access.md"       t_gh_via_github_access
 check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs
-check "Status hook and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
+check "acceptance-lib.sh and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
 check "Skills reach doctier only through doc-store.md" t_doctier_only_via_doc_store
 check "Workflow chain skills all exist"                t_workflow_chain
 check "Relative .md links in skills resolve"           t_relative_links_resolve
-check "No Codex/OpenCode/installer or stale .harness refs" t_no_stale_refs
+check "No Codex/OpenCode/installer or .harness refs"     t_no_stale_refs
 check "No macOS-only commands in skills or hooks"      t_no_macos_only
 
 # ── 3. Guard hooks ─────────────────────────────────────────────────────────────
@@ -242,10 +239,6 @@ t_bad_key_reported() {
   rm -f "$FAKE_HOME/.ssh/rubstack_doctier"; local p; p=$(new_project)
   run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep 'not a base64-encoded private key' >/dev/null
 }
-t_legacy_layout() {
-  local d; d=$(tmpdir); mkdir -p "$d/.harness"
-  run_session_start "$d" | grep 'run /migrate-docs' >/dev/null
-}
 t_always_exit_0() { run_session_start /nonexistent >/dev/null; }
 t_status_from_tests() {
   local d; d=$(tmpdir)
@@ -254,24 +247,77 @@ t_status_from_tests() {
     && printf "test.fails('given x, when y, then z', () => {})\n" > tests/acceptance/todo.spec.ts \
     && printf "@pytest.mark.xfail(strict=True)\ndef test_x(): pass\n" > tests/acceptance/test_later.py \
     && git add -A)
-  run_session_start "$d" | grep 'Features : 1 done · 2 pending' >/dev/null
+  local out; out=$(run_session_start "$d")
+  grep -q 'Features : 1 done · 2 pending · 0 without tests' <<<"$out" && grep -q 'Next     : /implement$' <<<"$out"
+}
+t_next_dev_plan() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .rubstack/product \
+    && touch .rubstack/product/product.md \
+    && printf -- '## Phase 1: Core\n- [ ] `csv-export` CSV export\n- [ ] `share_link` Share\n- [x] `login` Login\n' > .rubstack/product/roadmap.md \
+    && printf "test('given x', () => {})\n" > tests/acceptance/test_share_link.py \
+    && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q '1 done · 0 pending · 1 without tests' <<<"$out" && grep -q 'Next     : /dev-plan$' <<<"$out"
+}
+t_next_ideate() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .rubstack && touch .rubstack/.keep && git add -A)
+  run_session_start "$d" | grep 'Next     : /ideate' >/dev/null
 }
 t_legacy_docs_flagged() {
   local d; d=$(tmpdir)
   (cd "$d" && git init -q && mkdir -p .rubstack/adr .rubstack/product && touch .rubstack/adr/0001-x.md .rubstack/product/product.md && git add -A)
-  run_session_start "$d" | grep 'engineering docs to dissolve: .rubstack/adr — run /migrate-docs' >/dev/null
+  local out; out=$(run_session_start "$d")
+  grep -q 'engineering docs to dissolve: .rubstack/adr$' <<<"$out" && grep -q 'Next     : /migrate-docs$' <<<"$out"
 }
 
 check "Injects no global rules (empty output outside a project)" t_no_global_rules
 check "Without RUBSTACK_DOCTIER_KEY, doctier is untouched" t_no_key_no_doctier
 check "With the key, writes it 0600 and unlocks .rubstack/" t_key_unlocks
 check "Reports a malformed key"                          t_bad_key_reported
-check "Points legacy .harness/ repos at /migrate-docs"   t_legacy_layout
 check "Exits 0 even when the project dir is missing"     t_always_exit_0
 check "Reads feature status from acceptance test markers" t_status_from_tests
+check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
+check "Suggests /ideate when there are no product docs"   t_next_ideate
 check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 
-# ── 5. Metrics collector ───────────────────────────────────────────────────────
+# ── 5. Acceptance tests ────────────────────────────────────────────────────────
+
+section "5. Acceptance tests"
+
+DIFF="$ROOT/skills/_shared/scripts/acceptance-diff.sh"
+acc_repo() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test.fails('given a, when b, then c', () => {\n  expect(x).toBe(1)\n  expect(y).toBe(2)\n})\n" > tests/acceptance/export.spec.ts \
+    && printf "test('given q', () => { expect(1).toBe(1) })\n" > tests/acceptance/other.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base)
+  echo "$d"
+}
+t_diff_marker_removed_ok() {
+  local d; d=$(acc_repo)
+  (cd "$d" && sed -i.bak 's/test\.fails(/test(/' tests/acceptance/export.spec.ts && rm tests/acceptance/*.bak \
+    && out=$(bash "$DIFF" HEAD) && grep -q '^DONE .*export.spec.ts' <<<"$out")
+}
+t_diff_flags_weakening() {
+  local d; d=$(acc_repo)
+  (cd "$d" && grep -v 'toBe(2)' tests/acceptance/export.spec.ts > x && mv x tests/acceptance/export.spec.ts \
+    && sed -i.bak "s/^test(/test.skip(/" tests/acceptance/other.spec.ts && rm tests/acceptance/*.bak \
+    && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q 'WEAKENED .*export.spec.ts: removed or changed: expect(y).toBe(2)' <<<"$out" \
+    && grep -q 'WEAKENED .*other.spec.ts: 1 skip' <<<"$out")
+}
+t_diff_flags_deletion() {
+  local d; d=$(acc_repo)
+  (cd "$d" && git rm -q tests/acceptance/other.spec.ts && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*other.spec.ts: file deleted' <<<"$out")
+}
+
+check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
+check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
+check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
+
+# ── 6. Metrics collector ───────────────────────────────────────────────────────
 
 section "5. Metrics collector"
 

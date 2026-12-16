@@ -74,7 +74,7 @@ Each slice passed alone; the merged tree hasn't been run. Run the static checks 
 - A merge broke something the slices didn't (a duplicate symbol, a type mismatch across the seam, a missing import, a sibling's acceptance test) → fix it minimally, at the seam. Don't redesign a feature here.
 - The breakage needs real design work → revert that feature's merge, leaving its tests marked, and report it blocked.
 
-Then run [/review-diff](../review-diff/SKILL.md) with the commit you were on before Step 5's first merge as the fixed point. A Spec finding that a feature's tests were weakened, or pass without the behavior they name, means the feature isn't done: confirm it yourself, then revert that feature's merge. Drop findings you can't confirm. Standards findings don't block; list them in Step 8.
+Then check that no slice bought its pass by weakening a test: run [`acceptance-diff.sh`](../_shared/scripts/acceptance-diff.sh) with the commit you were on before Step 5's first merge (`bash <path to this skill>/../_shared/scripts/acceptance-diff.sh <base>`). Any `WEAKENED` line means that feature isn't done: revert its merge. For each `DONE` line, read the file and confirm its tests drive the real surface, not a stub or an internal; if one doesn't, revert that merge too. For a second opinion on the code itself, the built-in `/code-review` reads the diff for bugs and broken AGENTS.md rules; its findings don't block, list them in Step 8.
 
 Booting the real app and walking the user's flows stays with `/qa`.
 
@@ -96,6 +96,6 @@ Write the report as the PR body's `## Why` and `## Evidence`, and show it to the
 - Every feature: done or blocked, and the files it touched
 - Blocked: the exact reason (unclear criterion, merge conflict, integration failure, review finding) and what would unblock it
 - Seam fixes from the integration check
-- `/review-diff` Standards findings, as follow-ups
+- `/code-review` findings, if you ran it, as follow-ups
 
 Recommend: all AFK done → "Run /qa to verify Phase [N] on the real app." HITL pending → "Answer [question] to unblock [feature]." Blocked → "Resolve the blockers above first."

@@ -63,7 +63,7 @@ Keep root `DESIGN.md` only for public design-token specifications: exact color, 
 ## Tracking an untracked `.rubstack/` in a private repo
 
 1. `rm -rf .rubstack/.base` — stale seed snapshot from old tooling, if present.
-2. Remove any standalone `.rubstack/` (or `.harness/`) line from `.gitignore`, then run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md) (plain mode).
+2. Remove any standalone `.rubstack/` line from `.gitignore`, then run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md) (plain mode).
 3. `git add .gitignore .rubstack/`, refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and `git add AGENTS.md`.
 4. `git commit -m "chore: track .rubstack/ docs"`
 
@@ -83,19 +83,6 @@ The docs already exist on disk; the goal is to start tracking them encrypted wit
 
 ---
 
-## Moving a harness `.harness/` store
-
-For projects set up with the harness plugin. The docs are already in the right shape; only the path changes, and in private repos the encryption goes away.
-
-1. Make sure the working tree holds plaintext: `head -1 .harness/<any-file>` must be prose, not an age envelope. If it is ciphertext, run `doctier unlock` (needs a granted key; in a cloud session, `RUBSTACK_DOCTIER_KEY` — see the README). Never move ciphertext you cannot decrypt.
-2. If `.harness/` was never tracked (`git ls-files .harness` is empty), `mv .harness .rubstack` and switch to the matching untracked-store recipe above. Otherwise `git mv .harness .rubstack`.
-3. **Private repo:** follow "Dropping doctier from a private repo" below from its step 2, then come back to step 5 here.
-4. **Public repo:** in `.doctier.yml`, change `".harness/**"` to `".rubstack/**"` (a policy-file change: call it out), run `doctier init` to re-sync the managed `.gitattributes` and `.gitignore` blocks, then `git add --renormalize .rubstack && git add .doctier.yml .gitattributes .gitignore`. If `~/.ssh/rubstack_cloud.pub` exists, grant it (`doctier grant "$(cat ~/.ssh/rubstack_cloud.pub)"`) and `git add .doctier/` so cloud sessions can read the docs. Verify `git show :.rubstack/<any-file> | head -1` is an age envelope; if it is plaintext, stop, `git reset`, and re-run `doctier init`.
-5. Update every remaining `.harness/` reference outside the store (`AGENTS.md`, `CLAUDE.md`, README, CI): `grep -rn '\.harness' --exclude-dir=.git .` must come back empty. Then refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and `git add AGENTS.md`.
-6. `git commit -m "chore: move workflow docs from .harness/ to .rubstack/"`
-
----
-
 ## Dropping doctier from a private repo
 
 Private repos keep `.rubstack/` in plaintext. Older commits keep their ciphertext; that is harmless and needs no rewrite.
@@ -109,4 +96,4 @@ Private repos keep `.rubstack/` in plaintext. Older commits keep their ciphertex
 7. Store the docs as plaintext: `git add --renormalize .rubstack && git add -A .rubstack .gitattributes .gitignore .github`
 8. Verify: `git show :.rubstack/<any-file> | head -1` must be prose. If it is still an age envelope, the doctier attributes are still in effect — re-check step 2.
 9. In `AGENTS.md`, replace the `<!-- doctier:begin -->` block with the plain-mode doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)), then `git add AGENTS.md`.
-10. `git commit -m "chore: drop doctier — .rubstack/ is plaintext in this private repo"` (skip when called from the `.harness/` move, which commits once at the end).
+10. `git commit -m "chore: drop doctier — .rubstack/ is plaintext in this private repo"`
