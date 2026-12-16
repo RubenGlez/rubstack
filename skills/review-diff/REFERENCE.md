@@ -21,10 +21,10 @@ From Fowler's *Refactoring* (ch. 3). Always a judgement call, labelled "possible
 
 ## Standards brief
 
-> Review this diff for conformance only. Report, per file and hunk: (a) every place it breaks a documented standard, citing the file and the rule, and (b) any baseline smell, named and with the hunk quoted. Mark documented-standard breaches as hard or judgement; baseline smells are always judgement. A documented standard overrides the baseline. Skip anything a linter or typechecker enforces. Don't comment on whether the feature is correct. Read-only: don't edit files. Under 400 words.
+> Review this diff for conformance only. Report, per file and hunk: (a) every place it breaks a documented standard, citing the file and the rule, (b) any baseline smell, named and with the hunk quoted, and (c) the record: a non-obvious choice (a new dependency, a rejected approach, code that looks wrong on purpose) whose commit has no `Why:` body; new prose (a doc, an AGENTS.md line, a comment) stating a rule a test, type or lint could enforce; a comment that narrates what the code does. Mark documented-standard breaches as hard or judgement; baseline smells are always judgement. A documented standard overrides the baseline. Skip anything a linter or typechecker enforces. Don't comment on whether the feature is correct. Read-only: don't edit files. Under 400 words.
 
 Paste the smell table above into the brief; the subagent can't see this file otherwise.
 
 ## Spec brief
 
-> Review this diff against the spec only. Report: (a) requirements or acceptance criteria that are missing or partial, (b) behavior in the diff the spec didn't ask for (scope creep), (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Don't comment on style. Read-only: don't edit files. Under 400 words.
+> Review this diff against the spec only. The spec is the feature's acceptance tests at the fixed point plus its roadmap entry. Report: (a) a test that was weakened between the fixed point and HEAD (an assertion loosened or removed, a test deleted or skipped, a "then" changed) without a commit body explaining a behavior change, (b) a test whose expected-failure marker was removed but that passes without the behavior it names (it asserts on a stub, a mock or an internal), (c) roadmap behavior no test asserts, (d) behavior in the diff that no test or roadmap entry asked for (scope creep). Quote the test name or roadmap line for each finding. Don't comment on style. Read-only: don't edit files. Under 400 words.

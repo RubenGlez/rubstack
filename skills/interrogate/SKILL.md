@@ -12,7 +12,7 @@ Standalone skill: callable any time. `/qa` also calls it for risky features.
 ## Step 1: Frame
 
 - **Scope**: what the user names. Otherwise the branch diff from its merge base with the default branch, plus uncommitted changes.
-- **Intent**: one or two sentences on what the change must do, from the user's message, commit messages, the PR body and the matching acceptance criteria in `.rubstack/engineering/features.md`. If the intent is unclear, ask before spawning anything.
+- **Intent**: one or two sentences on what the change must do, from the user's message, commit messages, the PR body, the feature's roadmap entry and its acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md)). If the intent is unclear, ask before spawning anything.
 - If the scope has uncommitted changes, save them as a patch (`git diff HEAD > <scratch>/interrogate.patch`) so each adversary can apply it.
 
 ## Step 2: Fan out

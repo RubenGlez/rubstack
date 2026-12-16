@@ -9,7 +9,6 @@ Migrate each file's content into the canonical template for its destination — 
 | `.rubstack/product/idea.md` | [`/ideate`](../ideate/SKILL.md) — "Write `.rubstack/product/idea.md`" |
 | `.rubstack/product/{product,roadmap,competitors,ux,CONTEXT}.md` | [`/product-plan` REFERENCE](../product-plan/REFERENCE.md) — "Document Templates" |
 | `.rubstack/engineering/{architecture,implementation-plan}.md`, `features/[slug].md`, `adr/NNNN-*.md`, root `DESIGN.md` | [`/dev-plan` REFERENCE](../dev-plan/REFERENCE.md) — "Document Templates" |
-| `.rubstack/qa/report.md` | [`/qa` REFERENCE](../qa/REFERENCE.md) — "Report Template" |
 
 ### DESIGN.md: public tokens vs. migrated rationale
 

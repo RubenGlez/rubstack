@@ -6,5 +6,5 @@ Behavior stays identical; only structure changes (rename, extract, inline, dedup
 2. Name the target shape in one or two sentences (what moves where, what gets deleted). If you need a script or codemod for repetitive edits, write that instead of editing by hand.
 3. Delete first: dead code, unused exports and redundant wrappers in the area.
 4. Make the change in small units, each one building and passing the pinned tests before the next. Migrate every caller and delete the old path in the same change; no compatibility shims.
-5. Rerun static checks and the full pinned test set. Any behavior difference is a bug in the refactor, not a spec change.
+5. Rerun static checks and the full pinned test set. Any behavior difference is a bug in the refactor, not a test to update.
 6. If the refactor reveals a design problem bigger than this task, stop and recommend `/improve-codebase-architecture`.
