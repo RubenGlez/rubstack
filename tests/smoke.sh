@@ -292,6 +292,13 @@ t_kept_ops_docs_not_flagged() {
   local out; out=$(run_session_start "$d")
   ! grep -q 'to dissolve' <<<"$out" && ! grep -q 'Next     : /migrate-docs' <<<"$out"
 }
+t_harness_feature_specs_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .rubstack/engineering/features .rubstack/product \
+    && touch .rubstack/engineering/features/export.md .rubstack/product/product.md && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q 'engineering docs to dissolve: .rubstack/engineering/features$' <<<"$out" && grep -q 'Next     : /migrate-docs$' <<<"$out"
+}
 
 check "Injects no global rules (empty output outside a project)" t_no_global_rules
 check "Without RUBSTACK_DOCTIER_KEY, doctier is untouched" t_no_key_no_doctier
@@ -303,6 +310,7 @@ check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
 check "Suggests /ideate when there are no product docs"   t_next_ideate
 check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 check "Leaves kept operational docs alone (runbooks, QA accounts)" t_kept_ops_docs_not_flagged
+check "Flags harness-era per-feature specs (engineering/features/)" t_harness_feature_specs_flagged
 
 # ── 5. Acceptance tests ────────────────────────────────────────────────────────
 

@@ -22,11 +22,12 @@ suggest() { [ -z "$next" ] && next="$1"; }
 
 echo "┌─ rubstack ──────────────────────────────────────────────┐"
 
-# The docs rubstack wrote before 0.2.0, and an untracked doc store. Only these:
+# The docs rubstack (and harness before it) wrote before 0.2.0, and an untracked
+# doc store. Only these:
 # other files under engineering/ or qa/ may be operational references a project
 # keeps on purpose (a release runbook, QA accounts, data a script reads).
 legacy=""
-for d in engineering/features.md engineering/architecture.md engineering/implementation-plan.md \
+for d in engineering/features.md engineering/features engineering/architecture.md engineering/implementation-plan.md \
          adr qa/report.md product/CONTEXT.md; do
   [ -e "$DOCS/$d" ] && legacy="$legacy $DOCS/$d"
 done
