@@ -17,7 +17,7 @@ The code is the documentation, and the plugin gets smaller. Following [pstack](h
 
 - `/evolve` merges into `/product-plan`, which now interviews on the whole product or on one change.
 - `/update-docs` is gone: `/implement` updates user docs in the phase's PR, `/ship` checks them in pre-flight and keeps CHANGELOG and roadmap, and the AGENTS.md prose pass is the new manual `/no-prose`. The chain is `ideate → product-plan → dev-plan → implement → qa → ship`.
-- `/review-diff` is gone: `skills/_shared/scripts/acceptance-diff.sh` lists every acceptance-test change since a base ref and fails on a weakening (removed assertion, new skip, deleted file); `/implement` and `/task` run it. For a code review, use the built-in `/code-review`.
+- `/review-diff` is gone: `skills/_shared/scripts/acceptance-diff.sh` lists every acceptance-test change since a base ref and fails on a weakening (any removed or changed code line, a skip or expected-failure marker added to a test, a deleted file); `/implement` and `/task` run it. For a code review, use the built-in `/code-review`.
 - `/next-step` is gone: the SessionStart status names the next skill, computed from legacy docs, product docs, roadmap slugs without tests and pending markers.
 - `/write-a-skill` moves out of the plugin into this repo's `.claude/skills/`.
 - Every skill except `/task` and `/why` is user-invoked (`disable-model-invocation`), so the plugin's always-loaded descriptions drop from ~6,500 to ~630 characters per session. Type a skill's name to run it. A scheduled task that runs `/metrics` must start its prompt with `/metrics`.

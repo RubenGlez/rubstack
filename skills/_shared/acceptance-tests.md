@@ -31,7 +31,7 @@ To list pending features: `grep -rlE 'test\.fail\(|\.failing\(|\.fails\(|xfail|#
 
 ## Rules for whoever touches them
 
-- **Never weaken a test to make it pass.** Changing an assertion, deleting a test or loosening a "then" is a behavior change: only `/task` (behavior change), `/product-plan` + `/dev-plan`, or an explicit user decision may do it, and the commit body says why. [`scripts/acceptance-diff.sh <base>`](scripts/acceptance-diff.sh) lists every weakening since a base ref and exits 1 when there is one.
+- **Never weaken a test to make it pass.** Changing an assertion, deleting a test or loosening a "then" is a behavior change: only `/task` (behavior change), `/product-plan` + `/dev-plan`, or an explicit user decision may do it, and the commit body says why. [`scripts/acceptance-diff.sh <base>`](scripts/acceptance-diff.sh) flags every removed or changed code line since a base ref (comments and markers aside) and exits 1 when there is one.
 - **Implementing a feature** means making its tests pass and removing the marker, nothing else in the test file.
 - **A failure found outside the tests** (in `/qa`, a bug report, a review) becomes a new test in the feature's file before or with the fix. If it isn't fixed now, it lands marked, so the backlog lives in code.
 - **Unit and integration tests** stay wherever the project keeps them. Only the user-facing criteria live in `acceptance/`.

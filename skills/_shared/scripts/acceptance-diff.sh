@@ -3,8 +3,8 @@
 # anything that weakens them (skills/_shared/acceptance-tests.md).
 #
 # Usage: acceptance-diff.sh <base-ref>
-#   WEAKENED  a test or assertion line removed or changed (a marked test
-#             included), a file deleted or moved out of acceptance/,
+#   WEAKENED  a code line removed or changed (comments and markers aside;
+#             a marked test included), a file deleted or moved out of acceptance/,
 #             or a skip/expected-failure marker added to a test
 #   DONE      a file lost its marker: the feature now claims to be done
 #   ADDED     a new acceptance file
@@ -40,7 +40,9 @@ import os, re, sys
 from collections import Counter
 path, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
 pending = re.compile(os.environ["PENDING_RE"])
-keyline = re.compile(r"\b(test|it|describe)\s*\(|def test_|fn \w+|func Test|expect\s*\(|assert|\.to[A-Z]\w*\(|should")
+# Every line of an acceptance test is the spec: setup, actions and assertions
+# alike. Only blank lines, comments and markers may go.
+comment = re.compile(r"^(//|#|/\*|\*|--)")
 testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|def (test_\w+)|fn (\w+)|func (Test\w+)""")
 # A marker is a modifier on a test, not part of it: strip it before comparing,
 # so removing one is not a removed line and deleting a marked test is.
@@ -76,7 +78,7 @@ for l in old_l:
     n = norm(l)
     if kept[n]:
         kept[n] -= 1
-    elif n and keyline.search(n):
+    elif n and not comment.match(n):
         print(f"WEAKENED  {path}: removed or changed: {n}")
 old_m, new_m = marked(old_l), marked(new_l)
 if old_m and not new_m:
