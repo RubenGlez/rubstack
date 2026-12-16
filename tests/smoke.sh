@@ -70,7 +70,7 @@ t_frontmatter() {
   python3 - "$ROOT" <<'PY'
 import sys
 from pathlib import Path
-for p in Path(sys.argv[1], 'skills').rglob('SKILL.md'):
+for p in [*Path(sys.argv[1], 'skills').rglob('SKILL.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('SKILL.md')]:
     head = p.read_text().split('---')[1]
     assert 'name:' in head and 'description:' in head, p
 PY
@@ -87,7 +87,7 @@ t_relative_links_resolve() {
 import re, sys
 from pathlib import Path
 bad = []
-for md in Path(sys.argv[1], 'skills').rglob('*.md'):
+for md in [*Path(sys.argv[1], 'skills').rglob('*.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('*.md')]:
     text = re.sub(r'```.*?```', '', md.read_text(), flags=re.S)  # skip example templates
     for target in re.findall(r'\]\(([^)#\s]+\.md)(?:#[^)]*)?\)', text):
         if target.startswith('http'):
@@ -156,7 +156,21 @@ t_gh_via_github_access() {
   done
 }
 
+# The plugin loads in every session of the account, so only skills the agent
+# must reach from ordinary words may put their description in context.
+MODEL_INVOKED="task why"
+t_user_invoked_by_default() {
+  local f n bad=0
+  for f in "$ROOT"/skills/*/SKILL.md; do
+    n=$(basename "$(dirname "$f")")
+    case " $MODEL_INVOKED " in *" $n "*) continue ;; esac
+    grep -q '^disable-model-invocation: true' "$f" || { echo "$n"; bad=1; }
+  done
+  return "$bad"
+}
+
 check "Every SKILL.md has name and description"        t_frontmatter
+check "Only $MODEL_INVOKED are model-invoked; the rest are user-invoked" t_user_invoked_by_default
 check "README has one row per skill"                    t_readme_lists_skills
 check "Skills that call gh link github-access.md"       t_gh_via_github_access
 check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs

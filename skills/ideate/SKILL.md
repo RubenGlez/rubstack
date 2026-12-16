@@ -1,6 +1,7 @@
 ---
 name: ideate
-description: Research a product idea on the web to assess market viability, identify competitors, and produce a go/no-go verdict. Use as the very first step when you have a new product idea, before product-plan.
+description: Research a product idea's market and competitors, and give a go/no-go verdict.
+disable-model-invocation: true
 ---
 
 # Ideate
@@ -99,7 +100,7 @@ The specific gap that exists and why existing solutions don't fill it.
 - [URL] — what it contributed to the analysis
 ```
 
-After writing, refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and commit — worktrees and future sessions only see committed `.rubstack/` content:
+After writing, commit — worktrees and future sessions only see committed `.rubstack/` content:
 
 ```bash
 git add .rubstack AGENTS.md && git commit -m "docs: capture idea research"

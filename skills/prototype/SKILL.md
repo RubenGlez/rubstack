@@ -1,6 +1,7 @@
 ---
 name: prototype
-description: Build throwaway code to answer a specific design question before committing to an implementation approach. Use when a feature has high technical uncertainty — you don't know if an approach will work, which library fits, or what the state machine looks like.
+description: Build throwaway code to answer one design question, then encode what it proved.
+disable-model-invocation: true
 ---
 
 # Prototype

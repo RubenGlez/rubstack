@@ -1,6 +1,7 @@
 ---
 name: address-cves
-description: Find and fix high and critical application dependency CVEs across all non-archived GitHub repositories available to the authenticated gh CLI user. Use when the user asks to address, remediate, audit, patch, or report severe CVEs/security advisories across many repos, including cloning missing repos, scanning dependencies and GitHub Actions, making dependency changes, testing, committing, pushing, merging to main after validation, cleaning branches, and producing a Markdown stdout report.
+description: Find and fix high and critical dependency CVEs across all your repos, and report what changed.
+disable-model-invocation: true
 ---
 
 # Address CVEs

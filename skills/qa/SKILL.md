@@ -1,6 +1,7 @@
 ---
 name: qa
-description: Run the acceptance suite, then drive the real app the way a user does to find what the tests miss; fix simple failures and turn every other failure into a marked acceptance test. Use after implement has finished a phase, or when you want to verify that implemented features work in the real app.
+description: Run the suite and drive the real app like a user; every failure becomes a test.
+disable-model-invocation: true
 ---
 
 # QA
@@ -79,7 +80,7 @@ Each feature's acceptance test names are the minimum to see working with your ow
 
 Record each check as ✅ or ❌ with a one-line note on what you observed, and keep the evidence (screenshot, transcript, response body) for the PR.
 
-**Adversarial pass for risky features.** Acceptance criteria only cover the paths someone thought of. For features that touch auth, payments, data migration, concurrency or external contracts, or that the user flags as contested, run [/interrogate](../interrogate/SKILL.md) scoped to that feature's commits. Each verified finding becomes a ❌ for Step 5; skip this for everything else.
+**Adversarial pass for risky features.** Acceptance criteria only cover the paths someone thought of. For features that touch auth, payments, data migration, concurrency or external contracts, or that the user flags as contested, read [interrogate](../interrogate/SKILL.md) and follow it, scoped to that feature's commits. Each verified finding becomes a ❌ for Step 5; skip this for everything else.
 
 ## Step 5: Encode every failure, fix the simple ones
 

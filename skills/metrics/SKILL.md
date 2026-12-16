@@ -1,6 +1,7 @@
 ---
 name: metrics
-description: Measure traction and discoverability across all non-archived GitHub repos and their publications (npm, App Store, Play Store, web properties), read what users say in in-app surveys and feedback, judge each product against its own declared intent, score the previous run's recommendations, and issue a capped set of falsifiable new ones. Use when the user asks how their projects are doing, which repos have traction, what to double down on or kill, how their products rank in search or in AI assistants, or wants a periodic portfolio review across repos and stores.
+description: Fleet-wide traction, user-voice and discoverability review across your repos and stores, scoring last run's bets.
+disable-model-invocation: true
 ---
 
 # Metrics

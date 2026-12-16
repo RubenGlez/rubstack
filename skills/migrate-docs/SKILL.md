@@ -1,6 +1,7 @@
 ---
 name: migrate-docs
-description: Discover all documentation in the repo; move product intent into `.rubstack/product/` and dissolve engineering docs (architecture notes, ADRs, feature specs, QA reports, glossaries) into acceptance tests, checks and commit bodies. Also aligns storage with visibility: plaintext in private repos, doctier encryption only in public ones. Use on any existing project to adopt the rubstack workflow, or on one still carrying `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `CONTEXT.md`.
+description: Move product docs into .rubstack/product/ and dissolve engineering docs into tests, checks and commits.
+disable-model-invocation: true
 ---
 
 # Migrate Docs
@@ -38,7 +39,7 @@ Scan the entire repo for documentation. Do not limit yourself to obvious locatio
 
 **Existing rubstack structure** — read `.rubstack/` if present: `product/` is already in place; `engineering/`, `adr/`, `qa/` and `product/CONTEXT.md` are from rubstack before 0.2.0 and get dissolved.
 
-**Agent-facing prose** — `AGENTS.md`, `CLAUDE.md`, rules files: run [/no-prose](../no-prose/SKILL.md) on them after the migration.
+**Agent-facing prose** — `AGENTS.md`, `CLAUDE.md`, rules files: after the migration, read [no-prose](../no-prose/SKILL.md) and follow it on them.
 
 Build a complete inventory: path, one-line description, approximate size. Include everything — classify in the next step.
 
@@ -146,7 +147,7 @@ Scan every public doc for references to paths that no longer exist. For each: if
 
 ## Step 9: Commit and report
 
-Refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and commit the migration in one commit — the migrated `.rubstack/` docs together with the cleaned public files (worktrees and future sessions only see committed `.rubstack/` content):
+Make sure AGENTS.md points at the product docs ([../_shared/doc-store.md](../_shared/doc-store.md#point-agentsmd-at-the-product-docs)) and commit the migration in one commit — the migrated `.rubstack/` docs together with the cleaned public files (worktrees and future sessions only see committed `.rubstack/` content):
 
 ```bash
 git add -A && git commit -m "docs: migrate documentation to rubstack layout"

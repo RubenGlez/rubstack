@@ -10,7 +10,9 @@ Rubén's software factory for Claude Code: a chain of skills that takes a produc
 
 Signed in with an API key instead? Install per machine: `/plugin install rubstack --marketplace RubenGlez/rubstack`.
 
-Call skills by name (`/implement`); use `/rubstack:implement` only on a name clash. To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`.
+Call skills by name (`/implement`); use `/rubstack:implement` only on a name clash. To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`; the repo's own `/write-a-skill` covers adding a skill.
+
+Only `/task` and `/why` fire on their own from what you say ("fix X", "why is Y like this"). Every other skill runs when you type its name, so the plugin costs almost no context in sessions that don't use it.
 
 ## Workflow
 
@@ -58,7 +60,6 @@ Where to start:
 | `/improve-codebase-architecture` | Finds refactors that turn shallow modules into deep ones |
 | `/address-cves` | Finds and fixes high and critical dependency CVEs across all your repos |
 | `/metrics` | Fleet-wide traction, user-voice and discoverability review; scores last run's recommendations |
-| `/write-a-skill` | Creates a new rubstack skill |
 
 ## Where knowledge lives
 

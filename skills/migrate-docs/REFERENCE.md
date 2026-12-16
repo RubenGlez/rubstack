@@ -48,7 +48,7 @@ Each term goes into the Vocabulary of `.rubstack/product/product.md`, shortened 
 
 ### Afterwards
 
-Refresh the doc index ([doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) so it no longer lists the deleted docs, and confirm `ls .rubstack` shows only `product/`.
+Replace any doc index in `AGENTS.md` with the one line from [doc-store.md](../_shared/doc-store.md#point-agentsmd-at-the-product-docs), and confirm `ls .rubstack` shows only `product/`.
 
 ---
 
@@ -64,7 +64,7 @@ Keep root `DESIGN.md` only for public design-token specifications: exact color, 
 
 1. `rm -rf .rubstack/.base` — stale seed snapshot from old tooling, if present.
 2. Remove any standalone `.rubstack/` line from `.gitignore`, then run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md) (plain mode).
-3. `git add .gitignore .rubstack/`, refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and `git add AGENTS.md`.
+3. `git add .gitignore .rubstack/`, point AGENTS.md at the docs ([../_shared/doc-store.md](../_shared/doc-store.md#point-agentsmd-at-the-product-docs)) and `git add AGENTS.md`.
 4. `git commit -m "chore: track .rubstack/ docs"`
 
 ---
@@ -78,7 +78,7 @@ The docs already exist on disk; the goal is to start tracking them encrypted wit
 3. `doctier check` — must pass before tracking anything.
 4. `git add .doctier.yml .doctier/ .gitattributes .gitignore .github/CODEOWNERS .rubstack/`
 5. Verify encryption: `git show :.rubstack/<any-file> | head -1` must be an age/doctier envelope, not your prose. If it is plaintext, the filter is not active — stop, `git reset`, and re-run `doctier init` before trying again.
-6. `doctier agents --write && git add AGENTS.md`
+6. Point AGENTS.md at the docs ([../_shared/doc-store.md](../_shared/doc-store.md#point-agentsmd-at-the-product-docs)) and `git add AGENTS.md`
 7. `git commit -m "chore: adopt doctier; track .rubstack/ encrypted"`
 
 ---
@@ -95,5 +95,5 @@ Private repos keep `.rubstack/` in plaintext. Older commits keep their ciphertex
 6. Clean this clone's local git setup, which doctier wrote outside git: `git config --remove-section filter.doctier`, the same for `diff.doctier` and `merge.doctier` (ignore "no such section"), and delete `.git/hooks/pre-commit`, `pre-push` and `post-merge` if they call doctier. Tell the user that other clones need the same cleanup (or a fresh clone): a leftover doctier pre-commit hook fails once `.doctier.yml` is gone.
 7. Store the docs as plaintext: `git add --renormalize .rubstack && git add -A .rubstack .gitattributes .gitignore .github`
 8. Verify: `git show :.rubstack/<any-file> | head -1` must be prose. If it is still an age envelope, the doctier attributes are still in effect — re-check step 2.
-9. In `AGENTS.md`, replace the `<!-- doctier:begin -->` block with the plain-mode doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)), then `git add AGENTS.md`.
+9. In `AGENTS.md`, replace the `<!-- doctier:begin -->` block with the one line from [../_shared/doc-store.md](../_shared/doc-store.md#point-agentsmd-at-the-product-docs), then `git add AGENTS.md`.
 10. `git commit -m "chore: drop doctier — .rubstack/ is plaintext in this private repo"`

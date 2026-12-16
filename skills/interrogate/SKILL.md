@@ -1,6 +1,7 @@
 ---
 name: interrogate
-description: Adversarial review of a change or design. Several parallel adversaries try to break it, and only findings proven by a run (failing test, repro script, command output) survive. Reports findings, doesn't fix them. Use when the user says interrogate, adversarial review, stress test this, tear this apart, find blind spots, or before shipping a risky or contested change.
+description: Adversaries try to break a change or design; only findings proven by a run count.
+disable-model-invocation: true
 ---
 
 # Interrogate

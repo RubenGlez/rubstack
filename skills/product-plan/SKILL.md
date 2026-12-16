@@ -1,6 +1,7 @@
 ---
 name: product-plan
-description: Define the product through a structured interview — the whole vision (audience, positioning, features, roadmap, UX) for a new product, or one change (a feature to add, a behavior to modify) for an existing one — and write it to .rubstack/product/. Use after ideate, or when an existing product needs a feature or behavior change bigger than /task.
+description: Interview on the whole product or on one change to it, and write .rubstack/product/.
+disable-model-invocation: true
 ---
 
 # Product Plan
@@ -85,7 +86,7 @@ Rules: all files go under `.rubstack/product/`; update existing rather than over
 
 The subagent writes: `product.md` (with its Vocabulary), `roadmap.md`, `competitors.md`, and `ux.md` (if UI discussed). Nothing about architecture or implementation: that becomes code in `/dev-plan`. On a project that already has product docs, update in place and merge overlapping files rather than adding new ones. See [REFERENCE.md](REFERENCE.md) for templates.
 
-After the subagent finishes, confirm every file written. Refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and commit — worktrees and future sessions only see committed `.rubstack/` content:
+After the subagent finishes, confirm every file written. Commit — worktrees and future sessions only see committed `.rubstack/` content:
 
 ```bash
 git add .rubstack AGENTS.md && git commit -m "docs: product plan"

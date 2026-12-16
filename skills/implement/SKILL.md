@@ -1,6 +1,7 @@
 ---
 name: implement
-description: Classify the current phase's pending features as autonomous or human-approval-required, then implement them as parallel vertical slices — one subagent per feature, each making its pending acceptance tests pass. Use after dev-plan (and optionally prototype) has written the pending acceptance tests.
+description: Implement the current roadmap phase as parallel slices, each making its acceptance tests pass.
+disable-model-invocation: true
 ---
 
 # Implement

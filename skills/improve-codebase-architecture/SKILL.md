@@ -1,6 +1,7 @@
 ---
 name: improve-codebase-architecture
-description: Find deepening opportunities in a codebase, informed by the domain types, the product's vocabulary, and the decisions recorded in commits and checks. Use when the user wants to improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, or make a codebase more testable and AI-navigable.
+description: Find refactors that turn shallow modules into deep ones, then grill one with you.
+disable-model-invocation: true
 ---
 
 # Improve Codebase Architecture

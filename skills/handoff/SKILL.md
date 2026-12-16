@@ -1,6 +1,7 @@
 ---
 name: handoff
-description: Compact the current conversation into a handoff document so the next agent or session can continue without reading the history. Use at the end of any phase, or when the user is wrapping up and wants a clean starting point for the next session.
+description: Write a handoff document so the next session can continue without this conversation.
+disable-model-invocation: true
 ---
 
 # Handoff

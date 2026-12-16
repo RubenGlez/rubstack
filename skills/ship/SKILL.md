@@ -1,6 +1,7 @@
 ---
 name: ship
-description: Release the current state of the project — pre-flight checks, version bump and tag, changelog entry, deploy, and an optional announcement draft. Use after qa has passed and docs are updated, or when the user wants to ship, release, deploy, publish, or cut a version.
+description: Release: pre-flight, version and tag, changelog, deploy and a live check.
+disable-model-invocation: true
 ---
 
 # Ship
