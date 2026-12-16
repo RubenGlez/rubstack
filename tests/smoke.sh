@@ -132,7 +132,36 @@ t_pending_pattern_shared() {
   [ -n "$hook_re" ] && grep -qF "grep -rlE '$hook_re'" "$ROOT/skills/_shared/acceptance-tests.md"
 }
 
+# README is the user-facing map: every skill has a row, every row a skill.
+t_readme_lists_skills() {
+  python3 - "$ROOT" <<'PY'
+import re, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+skills = {p.name for p in (root / 'skills').iterdir() if p.is_dir() and not p.name.startswith('_')}
+readme = (root / 'README.md').read_text()
+rows = set(re.findall(r'^\| `/([a-z0-9-]+)`', readme, flags=re.M))
+missing, stale = skills - rows, rows - skills
+if missing or stale:
+    print('missing from README:', sorted(missing), 'not a skill:', sorted(stale)); sys.exit(1)
+PY
+}
+
+# gh is unauthenticated in the cloud: a skill that calls it must route through
+# github-access.md for the MCP fallback.
+t_gh_via_github_access() {
+  local d
+  for d in "$ROOT"/skills/*/; do
+    case "$d" in */_shared/) continue ;; esac
+    if grep -rqE '\bgh (api|repo|pr|issue|run|release|search)' "$d"; then
+      grep -q 'github-access.md' "$d/SKILL.md" || { echo "$d"; return 1; }
+    fi
+  done
+}
+
 check "Every SKILL.md has name and description"        t_frontmatter
+check "README has one row per skill"                    t_readme_lists_skills
+check "Skills that call gh link github-access.md"       t_gh_via_github_access
 check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs
 check "Status hook and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
 check "Skills reach doctier only through doc-store.md" t_doctier_only_via_doc_store

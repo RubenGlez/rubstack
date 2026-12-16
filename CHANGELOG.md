@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0 — 2026-12-16
+
+The code is the documentation. Following [pstack](https://github.com/cursor/plugins/tree/main/pstack), skills stop writing engineering docs: what can be checked becomes a check, and why lives in the commit that made the choice. Product intent stays in `.rubstack/product/`.
+
+- **Breaking:** feature specs are acceptance tests, one file per feature in an `acceptance/` folder, with the runner's strict expected-failure marker while pending ([acceptance-tests.md](skills/_shared/acceptance-tests.md)). Status is read from the markers; there are no `Status:` lines, `features.md`, `architecture.md`, `implementation-plan.md`, ADRs, `qa/report.md` or `CONTEXT.md` any more.
+- `/dev-plan` encodes the plan as code: the stack with its gates (typecheck, lint, test runner, CI, a check per constraint), domain types, and pending acceptance tests per must-have, with the decisions in commit bodies.
+- `/implement` subagents make their feature's acceptance tests pass and remove the marker; they now run those tests. `/qa` runs the suite, drives the real app, and turns every failure it finds into a test (marked if not fixed now). No QA report.
+- `/review-diff` flags weakened acceptance tests, markers removed without the behavior, and non-obvious commits without a `Why:` body. `/task` and `/prototype` record their changes as tests and commit bodies.
+- New `/why`: answers why the code is the way it is from commits, PRs, issues and checks.
+- Commits that make a non-obvious choice carry a `Why:` paragraph, and PR bodies gain a `## Why` section.
+- `/product-plan` writes the domain vocabulary into `product.md` and phases with feature slugs into `roadmap.md`. `/update-docs` keeps README, CHANGELOG and the roadmap current and cuts `AGENTS.md` to what no check can say.
+- `/migrate-docs` dissolves existing engineering docs: specs into acceptance tests (each run before deciding its marker), architecture notes and ADRs into checks plus a commit body per ADR, the implementation plan into roadmap phases, the QA report into marked tests, `CONTEXT.md` into the product vocabulary.
+- The SessionStart status shows features done and pending from the acceptance tests and flags pre-0.2.0 engineering docs.
+- Smoke tests now enforce that no skill names the dissolved docs, that every skill has a README row, and that skills calling `gh` go through `github-access.md`.
+
 ## 0.1.3 — 2026-11-27
 
 - `/metrics` reads what users say: a new "User voice" step (Step 5) counts in-app survey and feedback responses per product since the last read (choice distributions, "ticked everything" and single-pick counts, segment splits, the shown → opened → submitted funnel, paraphrased free-text themes), drops test answers, and compares against the previous read. It counts the app's own capture event when the config names one, since the analytics tool's survey view can hold fewer rows. Only counts and paraphrased themes are stored, and survey demand can back a bet's rationale but never be its metric. It also reads a per-product feedback mailbox through the Gmail connector when the config sets `feedback_email`, and reports each channel separately. The dashboard gets a "Voz del usuario" section per product. Later steps are renumbered.
