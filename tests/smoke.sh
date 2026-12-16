@@ -264,6 +264,19 @@ t_status_from_tests() {
   local out; out=$(run_session_start "$d")
   grep -q 'Features : 1 done · 2 pending · 0 without tests' <<<"$out" && grep -q 'Next     : /implement$' <<<"$out"
 }
+t_status_per_feature_across_runners() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/tests/acceptance supabase/functions/tests/acceptance .maestro/acceptance \
+    && printf "test('given a', () => {})\n" > tests/acceptance/share.test.ts \
+    && printf "appId: x\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/share.yaml \
+    && printf "test('given b', () => {})\n" > tests/acceptance/login.test.ts \
+    && printf "SELECT plan(1);\nSELECT ok(true);\n" > supabase/tests/acceptance/login.sql \
+    && printf "SELECT todo_start('pending');\nSELECT ok(false);\nSELECT todo_end();\n" > supabase/tests/acceptance/quota.sql \
+    && printf "Deno.test({ name: 'given c', ignore: true, fn() {} })\n" > supabase/functions/tests/acceptance/upload.test.ts \
+    && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q 'Features : 1 done · 3 pending · 0 without tests' <<<"$out"
+}
 t_next_dev_plan() {
   local d; d=$(tmpdir)
   (cd "$d" && git init -q && mkdir -p tests/acceptance .rubstack/product \
@@ -308,6 +321,7 @@ check "Exits 0 even when the project dir is missing"     t_always_exit_0
 check "Reads feature status from acceptance test markers" t_status_from_tests
 check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
 check "Suggests /ideate when there are no product docs"   t_next_ideate
+check "Counts status per feature across runners (pgTAP, Deno, Maestro)" t_status_per_feature_across_runners
 check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 check "Leaves kept operational docs alone (runbooks, QA accounts)" t_kept_ops_docs_not_flagged
 check "Flags harness-era per-feature specs (engineering/features/)" t_harness_feature_specs_flagged
@@ -381,6 +395,18 @@ t_diff_flags_removed_action() {
     && ! out=$(bash "$DIFF" HEAD) && grep -q "WEAKENED .*x.spec.ts: removed or changed: await page.click('#export')" <<<"$out" \
     && ! grep -q 'open the export menu' <<<"$out")
 }
+t_diff_runner_markers_removed_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p a/acceptance m/acceptance n/acceptance \
+    && printf "SELECT plan(1);\nSELECT todo_start('pending');\nSELECT ok(f());\nSELECT todo_end();\n" > a/acceptance/q.sql \
+    && printf "appId: x\ntags: [pending]\n---\n- launchApp\n- assertVisible: Share\n" > m/acceptance/s.yaml \
+    && printf "Deno.test({\n  name: 'given c',\n  ignore: true,\n  fn() { assert(f()) },\n})\n" > n/acceptance/u.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "SELECT plan(1);\nSELECT ok(f());\n" > a/acceptance/q.sql \
+    && printf "appId: x\n---\n- launchApp\n- assertVisible: Share\n" > m/acceptance/s.yaml \
+    && printf "Deno.test({\n  name: 'given c',\n  fn() { assert(f()) },\n})\n" > n/acceptance/u.test.ts \
+    && out=$(bash "$DIFF" HEAD) && [ "$(grep -c '^DONE' <<<"$out")" = 3 ])
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -390,6 +416,7 @@ check "acceptance-diff flags a marker moved to another test" t_diff_flags_moved_
 check "acceptance-diff flags a deleted pending test"     t_diff_flags_deleted_pending_test
 check "acceptance-diff accepts removing an in-body test.fail()" t_diff_inline_marker_removed_ok
 check "acceptance-diff flags a removed user action"     t_diff_flags_removed_action
+check "acceptance-diff accepts removing pgTAP, Maestro and Deno markers" t_diff_runner_markers_removed_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

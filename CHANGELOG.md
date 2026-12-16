@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-16
+
+Each acceptance criterion lives in the runner that can check it, so a feature whose criteria span the app, the server and the device can be done.
+
+- A feature may have an acceptance file per runner: the test runner, the server's (pgTAP, Deno) and an end-to-end flow (Maestro, Playwright). Status is per feature: pending while any of its files is marked ([acceptance-tests.md](skills/_shared/acceptance-tests.md)).
+- Pending markers for runners without a strict one: pgTAP `todo_start('pending')`, Deno `ignore: true`, Maestro `tags: [pending]`. `acceptance-diff.sh` treats removing them as DONE.
+- Only `/qa` removes the marker from an end-to-end flow, after it passes on the real app; `/implement` puts back any a slice removed.
+- `/dev-plan` and `/migrate-docs` put each criterion in its runner and never park it as a stub in one that can't check it, which left migrated mobile apps showing every feature pending.
+
 ## 0.2.1 — 2026-12-16
 
 - Cloud sessions in public repos install doctier again: the SessionStart hook reads the latest release from the git tag list, because the session proxy refuses the GitHub API call the installer used, which left `.rubstack/` encrypted.

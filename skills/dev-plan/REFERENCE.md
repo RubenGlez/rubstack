@@ -14,7 +14,7 @@
 
 ### 3. Key libraries and tools
 - For each major product feature in the roadmap, what specific library or tool handles it? Pick its latest stable version, and check current docs with Context7 if available.
-- What's the testing approach: which runner, and which driver reaches the user-facing surface for acceptance tests (Playwright for web, a PTY or plain process for a CLI, HTTP for an API, the exported API for a library)?
+- What's the testing approach: which runner, and which driver reaches the user-facing surface for acceptance tests (Playwright for web, a PTY or plain process for a CLI, HTTP for an API, the exported API for a library)? Which criteria need another runner: the server's (pgTAP, Deno) for database rules and functions, an end-to-end one (Maestro for mobile, Playwright for web) for what only the running app shows? Set up each runner a must-have needs ([acceptance-tests.md](../_shared/acceptance-tests.md#where-they-live)).
 - What build, bundling, or deployment tooling is needed?
 
 ### 4. Data model
@@ -103,6 +103,6 @@ Validate after writing: `npx @google/design.md@0.2.0 lint DESIGN.md`. If the sta
 
 One subagent per must-have feature. Give it the paths, not the contents, and this brief:
 
-> Write the acceptance tests for the feature `[slug]` following `skills/_shared/acceptance-tests.md` in the rubstack plugin [absolute path]. The criteria, one test each: [the feature's Given/When/Then lines from the summary]. The domain types are in [path]; the product's vocabulary is in `.rubstack/product/product.md`. Write only `[test tree]/acceptance/[slug].[ext]`, drive the feature through [the surface: CLI, HTTP, browser, exported API], and mark every test with the runner's strict expected-failure marker. Run the file: every test must be reported as an expected failure, for the reason that the feature doesn't exist yet (a missing route, command or export), not a syntax or setup error. Do not write implementation code. Report the file path, the test names, and any criterion you couldn't express as a test, with why.
+> Write the acceptance tests for the feature `[slug]` following `skills/_shared/acceptance-tests.md` in the rubstack plugin [absolute path]. The criteria, one test each: [the feature's Given/When/Then lines from the summary]. The domain types are in [path]; the product's vocabulary is in `.rubstack/product/product.md`. Put each criterion in the runner that can check it, per "Where they live" in that file: write only `[runner tree]/acceptance/[slug].[ext]` files, one per runner you use, drive the feature through [the surface: CLI, HTTP, browser, simulator, exported API], and mark every test with that runner's pending marker. Never write a stub for a criterion in a runner that can't check it. Run each file you can (an end-to-end flow needs a simulator or browser; if none is available, say so): every test must be reported as an expected failure, for the reason that the feature doesn't exist yet (a missing route, command or export), not a syntax or setup error. Do not write implementation code. Report the file path, the test names, and any criterion you couldn't express as a test, with why.
 
 Do not write tests for should-have or nice-to-have features unless a must-have needs them.

@@ -47,7 +47,8 @@ testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|
 # A marker is a modifier on a test, not part of it: strip it before comparing,
 # so removing one is not a removed line and deleting a marked test is.
 modifier = re.compile(r"\.(?:fails?|failing|skip)\s*\(")
-standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)")
+standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)"
+                        r"|(?:SELECT\s+)?todo_(?:start|end)\([^)]*\)\s*;?|ignore:\s*true\s*,?|tags:\s*\[\s*pending\s*\]")
 # Playwright's in-body form, test.fail() or test.skip(cond, 'why'): a statement
 # whose first argument is not a test name.
 inline = re.compile(r"""^\s*(?:test|it)(?:\.\w+)*\.(?:fails?|skip)\s*\(\s*(?!['"`])""")
@@ -69,7 +70,7 @@ def marked(lines):
         body_call = not testdef.search(l) and not l.lstrip().startswith(("@", "#["))
         span = range(i, -1, -1) if body_call else range(i, min(i + 6, len(lines)))
         m = next((testdef.search(lines[j]) for j in span if testdef.search(lines[j])), None)
-        ids[name(m) if m else norm(l)] += 1
+        ids[name(m) if m else (norm(l) or l.strip())] += 1
     return ids
 
 old_l, new_l = old.splitlines(), new.splitlines()

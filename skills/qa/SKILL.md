@@ -44,13 +44,15 @@ If a check is flaky (non-deterministic), it is not passing. Investigate the sour
 
 ## Step 3: Run the whole suite
 
-Run every test, acceptance included (`npm test`, `pytest`, `go test ./...`, `cargo test`, ...). Record total, passing, failing and still-marked per feature. A failing acceptance test on a feature with no marker is a regression: it goes to Step 5 first.
+Run every test, acceptance included (`npm test`, `pytest`, `go test ./...`, `cargo test`, ..., and the server's runner if the project has one). Record total, passing, failing and still-marked per feature. A failing acceptance test on a feature with no marker is a regression: it goes to Step 5 first.
 
 A green suite is where this skill starts, not where it ends. The tests only check what someone thought to write down.
 
 ## Step 4: Drive the real app
 
 Boot the app the way a user gets it (the real start command, a fresh data dir, the real build) and walk each done feature's flow from `ux.md`. Then go off the script: the inputs, orders and states the tests don't try (empty, huge, repeated, interrupted, offline, a second tab, back button, bad input).
+
+Run the end-to-end acceptance flows (`acceptance/` under `.maestro/`, `e2e/` or the project's equivalent) against this real app, marked ones included. A marked flow that now passes is done: remove its marker, the only change to the file. A flow without a marker that fails is a regression for Step 5. You are the only one who removes these markers ([acceptance-tests.md](../_shared/acceptance-tests.md#pending-done-blocked)).
 
 Each feature's acceptance test names are the minimum to see working with your own eyes; check that what the test asserts is what a user actually sees, since a test can pass against a surface the user never reaches.
 
