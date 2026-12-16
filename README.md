@@ -83,7 +83,7 @@ Before making a private repo public, purge `.rubstack/` from its history: old co
 
 - **Guards:** block irreversible git commands and commits of prototype code.
 - **Design lint:** checks `DESIGN.md` after each edit.
-- **Session start:** shows features done and pending (from acceptance tests), flags old engineering docs, and, in the cloud, decrypts `.rubstack/` in public repos.
+- **Session start:** shows features done, pending and without tests, names the next skill, flags old engineering docs, and, in the cloud, decrypts `.rubstack/` in public repos.
 
 ## Cloud sessions
 
@@ -109,13 +109,8 @@ In claude.ai/code → environment → Edit, on a **personal** environment:
 
 `/metrics` keeps its state (config, bets, weekly snapshots) in the database of a private Artifact titled "rubstack metrics", never in a repo. Each run pulls it to `~/.rubstack/metrics` with ArtifactData, runs `skills/metrics/scripts/weekly.sh`, and pushes the new snapshot and any state changes back. A weekly cloud Routine whose prompt does that pull and push runs it without GitHub access; run `/metrics` locally at least every 14 days so GitHub traffic data isn't lost.
 
-## Migrating from harness
-
-1. On your machine, run `bash migration/from-harness.sh` from a clone of this repo. It copies harness metrics state to `~/.rubstack/metrics` for the next `/metrics` run to upload, uninstalls harness, and creates the cloud key. Safe to re-run.
-2. In each project, run `/migrate-docs` (or its fleet mode from your workspace).
-
 ## Credits
 
-- [Matt Pocock's skills](https://github.com/mattpocock/skills): HITL/AFK slices in `/implement` (`to-issues`), the feedback loop in `/qa` (`diagnose`), `CONTEXT.md` and ADRs (`grill-with-docs`), the `/task` bug-fix loop (`diagnosing-bugs`), `/review-diff` (`code-review`), `/write-a-skill` guidance (`writing-for-agents`), the PR body shape in `_shared/git-workflow.md` (`pr`, after Dex Horthy's `show-me`), and `/prototype`, `/handoff` and `/zoom-out`.
+- [Matt Pocock's skills](https://github.com/mattpocock/skills): HITL/AFK slices in `/implement` (`to-issues`), the feedback loop in `/qa` (`diagnose`), the product vocabulary (`grill-with-docs`), the `/task` bug-fix loop (`diagnosing-bugs`), the repo's `/write-a-skill` guidance (`writing-for-agents`), the PR body shape in `_shared/git-workflow.md` (`pr`, after Dex Horthy's `show-me`), and `/prototype`, `/handoff` and `/zoom-out`.
 - [Andrej Karpathy's CLAUDE.md](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/CLAUDE.md): behavioral guidelines folded into the skills and `_shared/principles/`.
-- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan: `_shared/principles/`, the `/task` playbooks, `/interrogate`, `/why`, and the code-is-the-documentation direction of 0.2.0 (`no-prose`, `no-comments`).
+- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan: `_shared/principles/`, the `/task` playbooks, `/interrogate`, `/why`, `/no-prose`, user-invoked skills by default, and the code-is-the-documentation direction of 0.2.0.

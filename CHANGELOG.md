@@ -2,18 +2,30 @@
 
 ## 0.2.0 — 2026-12-16
 
-The code is the documentation. Following [pstack](https://github.com/cursor/plugins/tree/main/pstack), skills stop writing engineering docs: what can be checked becomes a check, and why lives in the commit that made the choice. Product intent stays in `.rubstack/product/`.
+The code is the documentation, and the plugin gets smaller. Following [pstack](https://github.com/cursor/plugins/tree/main/pstack), skills stop writing engineering docs: what can be checked becomes a check or a script, and why lives in the commit that made the choice. Product intent stays in `.rubstack/product/`.
 
-- **Breaking:** feature specs are acceptance tests, one file per feature in an `acceptance/` folder, with the runner's strict expected-failure marker while pending ([acceptance-tests.md](skills/_shared/acceptance-tests.md)). Status is read from the markers; there are no `Status:` lines, `features.md`, `architecture.md`, `implementation-plan.md`, ADRs, `qa/report.md` or `CONTEXT.md` any more.
-- `/dev-plan` encodes the plan as code: the stack with its gates (typecheck, lint, test runner, CI, a check per constraint), domain types, and pending acceptance tests per must-have, with the decisions in commit bodies.
-- `/implement` subagents make their feature's acceptance tests pass and remove the marker; they now run those tests. `/qa` runs the suite, drives the real app, and turns every failure it finds into a test (marked if not fixed now). No QA report.
-- `/review-diff` flags weakened acceptance tests, markers removed without the behavior, and non-obvious commits without a `Why:` body. `/task` and `/prototype` record their changes as tests and commit bodies.
-- New `/why`: answers why the code is the way it is from commits, PRs, issues and checks.
-- Commits that make a non-obvious choice carry a `Why:` paragraph, and PR bodies gain a `## Why` section.
-- `/product-plan` writes the domain vocabulary into `product.md` and phases with feature slugs into `roadmap.md`. `/update-docs` keeps README, CHANGELOG and the roadmap current and cuts `AGENTS.md` to what no check can say.
+**Breaking: where knowledge lives**
+
+- Feature specs are acceptance tests, one file per feature in an `acceptance/` folder, with the runner's strict expected-failure marker while pending ([acceptance-tests.md](skills/_shared/acceptance-tests.md)). Status is read from the markers. There are no `Status:` lines, `features.md`, `architecture.md`, `implementation-plan.md`, ADRs, `qa/report.md` or `CONTEXT.md` any more.
+- Commits that make a non-obvious choice carry a `Why:` paragraph, and PR bodies gain a `## Why` section. New `/why` reads decisions back from commits, PRs, issues and checks.
+- `/dev-plan` encodes the plan as code: the stack with its gates (typecheck, lint, test runner, CI, a check per constraint), domain types, and pending acceptance tests per must-have.
+- `/implement` subagents make their feature's acceptance tests pass and remove the marker; they now run those tests. `/qa` runs the suite, drives the real app, and turns every failure into a test. No QA report.
+- `/product-plan` writes the vocabulary into `product.md` and phases with feature slugs into `roadmap.md`. AGENTS.md points at `.rubstack/product/` with one static line; there is no managed doc index.
 - `/migrate-docs` dissolves existing engineering docs: specs into acceptance tests (each run before deciding its marker), architecture notes and ADRs into checks plus a commit body per ADR, the implementation plan into roadmap phases, the QA report into marked tests, `CONTEXT.md` into the product vocabulary.
-- The SessionStart status shows features done and pending from the acceptance tests and flags pre-0.2.0 engineering docs.
-- Smoke tests now enforce that no skill names the dissolved docs, that every skill has a README row, and that skills calling `gh` go through `github-access.md`.
+
+**Breaking: fewer skills**
+
+- `/evolve` merges into `/product-plan`, which now interviews on the whole product or on one change.
+- `/update-docs` is gone: `/implement` updates user docs in the phase's PR, `/ship` checks them in pre-flight and keeps CHANGELOG and roadmap, and the AGENTS.md prose pass is the new manual `/no-prose`. The chain is `ideate → product-plan → dev-plan → implement → qa → ship`.
+- `/review-diff` is gone: `skills/_shared/scripts/acceptance-diff.sh` lists every acceptance-test change since a base ref and fails on a weakening (removed assertion, new skip, deleted file); `/implement` and `/task` run it. For a code review, use the built-in `/code-review`.
+- `/next-step` is gone: the SessionStart status names the next skill, computed from legacy docs, product docs, roadmap slugs without tests and pending markers.
+- `/write-a-skill` moves out of the plugin into this repo's `.claude/skills/`.
+- Every skill except `/task` and `/why` is user-invoked (`disable-model-invocation`), so the plugin's always-loaded descriptions drop from ~6,500 to ~630 characters per session. Type a skill's name to run it. A scheduled task that runs `/metrics` must start its prompt with `/metrics`.
+- The harness migration (`migration/from-harness.sh`, the `.harness/` recipes in `/migrate-docs`) is retired.
+
+**Checks**
+
+- Smoke tests enforce that no skill names the dissolved docs, that every skill has a README row, that skills calling `gh` go through `github-access.md`, that only `/task` and `/why` are model-invoked, and that `acceptance-diff.sh` flags weakenings. CI ShellChecks the shared scripts.
 
 ## 0.1.3 — 2026-11-27
 
