@@ -56,7 +56,7 @@ Work on a branch ([git-workflow.md](../_shared/git-workflow.md)). Each part is o
 
 1. **Stack and gates** (you, sequentially). Greenfield or missing pieces only: manifests, typecheck, lint, the test runner with its `acceptance/` folder, and a CI workflow that runs them all. Then encode each gate from Step 3 and prove it fails on a deliberate violation before keeping it. UI projects also get `DESIGN.md` at the repo root (template in [REFERENCE.md](REFERENCE.md)). Commit: `chore: stack and gates`.
 2. **Domain types** (you). The entities and states from Step 3 as types, with no logic behind them. Commit: `feat: domain model`.
-3. **Acceptance tests** (one subagent per must-have feature, in parallel; each writes only its own file). Brief in [REFERENCE.md](REFERENCE.md). Then add each feature's slug to its roadmap entry in `.rubstack/product/roadmap.md` if it isn't there, so `/implement` can match roadmap to tests. Commit the tests and the roadmap change together: `test: pending acceptance tests for phase [N]`.
+3. **Acceptance tests** (one subagent per must-have feature, in parallel; each writes only its own file). Brief in [REFERENCE.md](REFERENCE.md). Then add each feature's slug to its roadmap entry in `.rubstack/product/roadmap.md` if it isn't there, so `/implement` can match roadmap to tests. Commit the tests and the roadmap change together: `test: pending acceptance tests`.
 
 ## Step 5: Verify and hand off
 

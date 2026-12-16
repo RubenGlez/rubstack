@@ -43,7 +43,7 @@ Do not refactor the prototype. Do not make it "production-ready." It exists only
 
 Run the prototype. Work through the scenarios that exercise the question. Note:
 - The answer to the design question
-- What surprised you (constraints, edge cases, or behaviour that wasn't obvious from the spec)
+- What surprised you (constraints, edge cases, or behaviour that wasn't obvious from the tests or the roadmap)
 - Whether the approach is viable
 
 Share findings with the user before encoding anything.
