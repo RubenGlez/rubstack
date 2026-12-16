@@ -116,7 +116,25 @@ t_doctier_only_via_doc_store() {
       | grep -v -e '_shared/doc-store.md' -e '_shared/doctier-bootstrap.md' -e 'migrate-docs/REFERENCE.md'
 }
 
+# Code is the documentation: specs are acceptance tests, decisions are commit
+# bodies. Only the skills that dissolve or detect the old engineering docs may
+# name them.
+t_no_engineering_docs() {
+  ! grep -rnE '\.rubstack/(engineering|adr|qa)|CONTEXT\.md' "$ROOT/skills" \
+      | grep -v -e 'skills/migrate-docs/' -e 'skills/next-step/' -e '_shared/doc-store.md'
+}
+
+# The status hook and the acceptance-test convention must agree on what a
+# pending test looks like.
+t_pending_pattern_shared() {
+  local hook_re
+  hook_re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$HOOKS/rubstack-status.sh")
+  [ -n "$hook_re" ] && grep -qF "grep -rlE '$hook_re'" "$ROOT/skills/_shared/acceptance-tests.md"
+}
+
 check "Every SKILL.md has name and description"        t_frontmatter
+check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs
+check "Status hook and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
 check "Skills reach doctier only through doc-store.md" t_doctier_only_via_doc_store
 check "Workflow chain skills all exist"                t_workflow_chain
 check "Relative .md links in skills resolve"           t_relative_links_resolve
@@ -170,8 +188,8 @@ chmod +x "$STUB_BIN/doctier"
 
 new_project() {
   local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack/qa && touch .doctier.yml \
-    && printf -- '-----BEGIN AGE ENCRYPTED FILE-----\nxx\n' > .rubstack/qa/report.md \
+  (cd "$d" && git init -q && mkdir -p .rubstack/product && touch .doctier.yml \
+    && printf -- '-----BEGIN AGE ENCRYPTED FILE-----\nxx\n' > .rubstack/product/product.md \
     && git add -A && git -c user.email=t@t -c user.name=t commit -qm init)
   echo "$d"
 }
@@ -185,21 +203,35 @@ t_no_key_no_doctier() {
 }
 t_key_unlocks() {
   rm -f "$FAKE_HOME/doctier.log" "$FAKE_HOME/env"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" | grep -q 'decrypted .rubstack/' \
+  run_session_start "$p" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" | grep 'decrypted .rubstack/' >/dev/null \
     && grep -q '^unlock key=.*rubstack_doctier' "$FAKE_HOME/doctier.log" \
     && grep -q 'DOCTIER_SSH_KEY' "$FAKE_HOME/env" \
     && [ "$(stat -c %a "$FAKE_HOME/.ssh/rubstack_doctier" 2>/dev/null || stat -f %Lp "$FAKE_HOME/.ssh/rubstack_doctier")" = 600 ] \
-    && grep -q plaintext "$p/.rubstack/qa/report.md"
+    && grep -q plaintext "$p/.rubstack/product/product.md"
 }
 t_bad_key_reported() {
   rm -f "$FAKE_HOME/.ssh/rubstack_doctier"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep -q 'not a base64-encoded private key'
+  run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep 'not a base64-encoded private key' >/dev/null
 }
 t_legacy_layout() {
   local d; d=$(tmpdir); mkdir -p "$d/.harness"
-  run_session_start "$d" | grep -q 'run /migrate-docs'
+  run_session_start "$d" | grep 'run /migrate-docs' >/dev/null
 }
 t_always_exit_0() { run_session_start /nonexistent >/dev/null; }
+t_status_from_tests() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test('given x, when y, then z', () => {})\n" > tests/acceptance/done.spec.ts \
+    && printf "test.fails('given x, when y, then z', () => {})\n" > tests/acceptance/todo.spec.ts \
+    && printf "@pytest.mark.xfail(strict=True)\ndef test_x(): pass\n" > tests/acceptance/test_later.py \
+    && git add -A)
+  run_session_start "$d" | grep 'Features : 1 done · 2 pending' >/dev/null
+}
+t_legacy_docs_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .rubstack/adr .rubstack/product && touch .rubstack/adr/0001-x.md .rubstack/product/product.md && git add -A)
+  run_session_start "$d" | grep 'engineering docs to dissolve: .rubstack/adr — run /migrate-docs' >/dev/null
+}
 
 check "Injects no global rules (empty output outside a project)" t_no_global_rules
 check "Without RUBSTACK_DOCTIER_KEY, doctier is untouched" t_no_key_no_doctier
@@ -207,6 +239,8 @@ check "With the key, writes it 0600 and unlocks .rubstack/" t_key_unlocks
 check "Reports a malformed key"                          t_bad_key_reported
 check "Points legacy .harness/ repos at /migrate-docs"   t_legacy_layout
 check "Exits 0 even when the project dir is missing"     t_always_exit_0
+check "Reads feature status from acceptance test markers" t_status_from_tests
+check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 
 # ── 5. Metrics collector ───────────────────────────────────────────────────────
 
