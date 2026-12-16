@@ -3,6 +3,7 @@
 ## 0.2.1 — 2026-12-16
 
 - Cloud sessions in public repos install doctier again: the SessionStart hook reads the latest release from the git tag list, because the session proxy refuses the GitHub API call the installer used, which left `.rubstack/` encrypted.
+- The session status flags only the docs rubstack wrote before 0.2.0 (`features.md`, `architecture.md`, `implementation-plan.md`, `adr/`, `qa/report.md`, `CONTEXT.md`), not every file under `engineering/` or `qa/`, so a runbook or QA accounts file kept on purpose no longer asks for `/migrate-docs` at every session.
 
 ## 0.2.0 — 2026-12-16
 

@@ -37,7 +37,7 @@ Scan the entire repo for documentation. Do not limit yourself to obvious locatio
 
 **Package manifests** — check for usable product context: `package.json` (description, keywords), `pyproject.toml`, `go.mod`, `Cargo.toml`
 
-**Existing rubstack structure** — read `.rubstack/` if present: `product/` is already in place; `engineering/`, `adr/`, `qa/` and `product/CONTEXT.md` are from rubstack before 0.2.0 and get dissolved.
+**Existing rubstack structure** — read `.rubstack/` if present: `product/` is already in place; `engineering/`, `adr/`, `qa/` and `product/CONTEXT.md` are from rubstack before 0.2.0 and get dissolved. An operational reference there that is neither spec nor decision (a release runbook, QA test accounts, data a script reads by path) stays where it is; the status hook only flags the docs rubstack itself wrote.
 
 **Agent-facing prose** — `AGENTS.md`, `CLAUDE.md`, rules files: after the migration, read [no-prose](../no-prose/SKILL.md) and follow it on them.
 
