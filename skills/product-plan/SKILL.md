@@ -66,7 +66,7 @@ Spawn a subagent to write all product docs. Pass the full report as context — 
 
 Rules: all files go under `.rubstack/product/`; update existing rather than overwrite; omit sections with no source; never link to `.rubstack/` from public docs. Prefer updating existing docs over creating new ones: do not create a file whose content is only a few lines — fold thin sections into an existing doc instead.
 
-The subagent writes: `product.md`, `roadmap.md`, `competitors.md`, `ux.md` (if UI discussed), and `CONTEXT.md` (domain glossary). On a project that already has product docs, update in place and merge overlapping files rather than adding new ones. See [REFERENCE.md](REFERENCE.md) for templates.
+The subagent writes: `product.md` (with its Vocabulary), `roadmap.md`, `competitors.md`, and `ux.md` (if UI discussed). Nothing about architecture or implementation: that becomes code in `/dev-plan`. On a project that already has product docs, update in place and merge overlapping files rather than adding new ones. See [REFERENCE.md](REFERENCE.md) for templates.
 
 After the subagent finishes, confirm every file written. Refresh the doc index ([../_shared/doc-store.md](../_shared/doc-store.md#refresh-the-doc-index-in-agentsmd)) and commit — worktrees and future sessions only see committed `.rubstack/` content:
 
@@ -74,4 +74,4 @@ After the subagent finishes, confirm every file written. Refresh the doc index (
 git add .rubstack AGENTS.md && git commit -m "docs: product plan"
 ```
 
-Recommend: "Run /dev-plan to define the architecture and generate feature specs."
+Recommend: "Run /dev-plan to decide the architecture and write the acceptance tests."

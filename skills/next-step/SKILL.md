@@ -14,31 +14,34 @@ Recommend the most likely next rubstack skill, with a short explanation and conf
 Read the smallest set of sources that can explain the current project state:
 - `AGENTS.md`
 - `README.md`
-- `.rubstack/` if it exists, especially product, engineering, and QA docs
-- `git status`, recent commits, and any obvious changed files
+- `.rubstack/product/` if it exists
+- The acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md)): which features are pending (marked) and which are done
+- `git status`, recent commits, open branches and PRs
 - package or build files that describe the current stack
 
-If the repo has no `.rubstack/` docs, infer the phase from the codebase and README.
+If the repo has no `.rubstack/product/`, infer the phase from the codebase and README.
 
-**Cross-check the three status sources before recommending.** Phase state is not stored in one place — it lives in per-feature `Status:` lines (`.rubstack/engineering/features.md`), phase markers in `.rubstack/product/roadmap.md`, and the latest `.rubstack/qa/report.md`. These drift: a feature can read `done` while the roadmap still calls its phase planned, or QA can report failures the specs don't reflect. If they disagree, do not silently pick one — say so in the output and recommend `/update-docs` to reconcile them before trusting any phase recommendation.
+Feature status is read from the tests, not from any doc: a roadmap slug with no acceptance file is unplanned, a marked file is pending, an unmarked passing file is done. Run the acceptance suite if it's cheap; a failing test on an unmarked file is a regression.
 
 ## Recommendation rules
 
 Prefer the lowest unfinished step in the rubstack workflow:
 - No validated idea or target user -> `/ideate`
 - Idea exists, but vision is missing -> `/product-plan`
-- Vision exists, but architecture or stack is unresolved -> `/dev-plan`
+- Vision exists, but the stack isn't set up or the roadmap's must-haves have no acceptance tests -> `/dev-plan`
 - Architecture is unclear only for one risky choice -> `/prototype`
-- Specs exist and implementation is ready -> `/implement`
-- Code changed and needs verification -> `/qa`
-- QA report has outstanding failures (not just architectural gaps) -> `/task` if small and contained, else re-spec via `/dev-plan` then `/implement`
-- Docs are stale after code changes -> `/update-docs`
+- The current phase has pending acceptance tests -> `/implement`
+- Features went from pending to done and nobody has driven the real app since -> `/qa`
+- Marked tests on features that are otherwise done (open QA failures), or a regression -> `/task` if small and contained, else `/dev-plan` then `/implement`
+- Public docs or the roadmap lag the code -> `/update-docs`
 - QA passed and docs are current, but the phase isn't released -> `/ship`
 - Shipped product needs a meaningful new feature, behavior change, or extension (not a small tweak) -> `/evolve`
 - Shipped product needs a small fix, tweak, micro-feature, refactor, or perf fix -> `/task`
 - A risky or contested change is about to ship and nobody has tried to break it -> `/interrogate`
-- A branch or PR needs review against the repo's conventions and its feature spec -> `/review-diff`
+- A branch or PR needs review against the repo's conventions and its acceptance tests -> `/review-diff`
+- Someone asks why the code is the way it is -> `/why`
 - Existing docs are scattered or outside rubstack structure -> `/migrate-docs`
+- `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `.rubstack/product/CONTEXT.md` exists -> `/migrate-docs` to dissolve them into tests, checks and commits
 - `.harness/` exists, or `.rubstack/` exists but isn't git-tracked, or a private repo still has `.doctier.yml` -> `/migrate-docs` to bring the doc store to the rubstack convention
 - Context is fragmented and a fresh agent would struggle -> `/handoff`
 - You need a broader map of the area before changing code -> `/zoom-out`
@@ -60,7 +63,7 @@ Keep the answer short and direct.
 ## Example
 
 > **Recommended**: `/qa`
-> **Why**: Phase 1 features are marked `done` in `.rubstack/engineering/features.md` but no QA report exists yet.
-> **Evidence**: `git log` shows 8 commits since the last `/implement` run; `.rubstack/qa/report.md` is absent.
+> **Why**: Phase 1's three features lost their expected-failure markers in the last `/implement` merge, and nobody has driven the real app since.
+> **Evidence**: `tests/acceptance/` has no marked files for Phase 1 slugs; `git log` shows the `/implement` merge 8 commits ago and no QA commit after it.
 > **Confidence**: high
-> **Fallback**: `/update-docs` if the acceptance criteria turn out to already be verified.
+> **Fallback**: `/implement` for Phase 2 if the user already checked the app by hand.

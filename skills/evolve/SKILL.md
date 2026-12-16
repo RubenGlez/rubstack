@@ -19,13 +19,12 @@ Do not ask multiple clarifying questions upfront. One question, then proceed to 
 
 Before the interview, read everything available about the existing product:
 
-- `.rubstack/product/product.md` — what the product is and who it's for
+- `.rubstack/product/product.md` — what the product is, who it's for, and its Vocabulary; use these exact terms throughout
 - `.rubstack/product/roadmap.md` — what's planned, what's done, what's deferred
 - `.rubstack/product/ux.md` — existing UX workflows and design direction
 - `.rubstack/product/competitors.md` — competitive landscape
-- `.rubstack/product/CONTEXT.md` — domain vocabulary; use these exact terms throughout
 
-Also scan the codebase briefly: README.md, AGENTS.md, and the feature surface (routes, screens, commands, or key modules) to understand what's already built.
+Also scan the codebase briefly: README.md, AGENTS.md, the feature surface (routes, screens, commands, or key modules) and the acceptance tests, which say exactly what each built feature does.
 
 Synthesize into an internal picture: what the product currently does, who it serves, and how the user's request fits (or doesn't) into what already exists. Use this to skip obvious questions and form sharp hypotheses before the interview.
 
@@ -60,10 +59,12 @@ After the interview, produce a concise report:
 
 Update only what changed. Do not rewrite docs that weren't affected.
 
-- **`.rubstack/product/roadmap.md`** — always: add a new entry or update an existing one to reflect the agreed scope and priority. Use the format already in the file.
+- **`.rubstack/product/roadmap.md`** — always: add a new entry (with its slug) or update an existing one to reflect the agreed scope and priority. Use the format already in the file.
 - **`.rubstack/product/ux.md`** — only if the change affects UX workflows or design direction.
-- **`.rubstack/product/CONTEXT.md`** — only if new domain terms were defined or sharpened during the interview.
+- **`.rubstack/product/product.md`** — only its Vocabulary, if new domain terms were defined or sharpened during the interview.
+
+The change's acceptance criteria aren't written here: `/dev-plan` turns them into tests. If the change alters a built feature's behavior, say which of its acceptance tests will change.
 
 After writing, confirm each file updated with a one-line summary. Commit the doc changes — worktrees and future sessions only see committed `.rubstack/` content: `git add .rubstack && git commit -m "docs: evolve [change]"`.
 
-Recommend: "Run /dev-plan to define the architecture and generate the feature spec."
+Recommend: "Run /dev-plan to encode the change as acceptance tests."

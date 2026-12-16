@@ -130,14 +130,13 @@ The test: keep in SKILL.md what every run needs; move behind a link what only so
 - *Workflow skill*: fits in the ideate → ship chain. End with a recommended next step (e.g. "Run /qa to verify."). The user invokes it at a specific phase.
 - *Standalone skill*: callable at any time, independent of phase (e.g. `/improve-codebase-architecture`, `/task`). Don't recommend a "next step" — just report what was done.
 
-**rubstack doc paths** — if the skill reads or writes project state, use these standard locations:
-- `.rubstack/product/CONTEXT.md` — domain vocabulary; use exact terms in all output and generated code
-- `.rubstack/product/` — product.md, roadmap.md, ux.md, competitors.md
-- `.rubstack/engineering/` — architecture.md, implementation-plan.md, features.md
-- `.rubstack/adr/` — architectural decision records
-- `.rubstack/qa/report.md` — QA output
+**Where project state lives** — if the skill reads or writes it:
+- Product intent: `.rubstack/product/` (product.md with its Vocabulary, roadmap.md, ux.md, competitors.md, idea.md), through [doc-store.md](../_shared/doc-store.md)
+- Feature specs and their status: acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md))
+- Constraints: tests, types and lints; decisions: commit bodies ([git-workflow.md](../_shared/git-workflow.md)), read back with `/why`
+- Never a new engineering doc: a skill that wants to write one should write a check or a commit body instead
 
-**Subagents** — delegate bulk reads and large outputs to a subagent and keep only its summary ([guard-the-context-window](../_shared/principles/guard-the-context-window.md)). When spawning subagents, pass file *paths*, not file contents. Subagents have full repo access. Only pass content directly for small, critical excerpts (e.g. the full text of a feature spec the agent must implement).
+**Subagents** — delegate bulk reads and large outputs to a subagent and keep only its summary ([guard-the-context-window](../_shared/principles/guard-the-context-window.md)). When spawning subagents, pass file *paths*, not file contents. Subagents have full repo access. Only pass content directly for small, critical excerpts (e.g. the Given/When/Then lines a subagent must turn into tests).
 
 **Cross-skill references** — link to other skills' docs with relative paths (e.g. `../dev-plan/REFERENCE.md`).
 

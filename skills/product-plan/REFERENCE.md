@@ -68,14 +68,22 @@ Verdict and 2–3 reasons. If conditional: what needs to be true.
 
 ## Key Risks
 Top 2–3 assumptions most likely to be wrong, and how to test them.
+
+## Vocabulary
+- **[Term]**: what it IS in this product, one sentence.
 ```
+
+Vocabulary lists only terms that could be confused with a similar concept, have a product-specific meaning, or were debated in the interview. It is the product's language for conversations and for naming: once `/dev-plan` turns a term into a type, the type is the engineering definition, and a rename happens in code.
 
 **.rubstack/product/roadmap.md**
 ```
 # Roadmap
 
-## Must-have
-- [ ] Feature — one-line rationale
+## Phase 1: [name]
+- [ ] `feature-slug` Feature — one-line rationale
+
+## Phase 2: [name]
+- [ ] `feature-slug` Feature — one-line rationale
 
 ## Should-have
 - [ ] Feature — one-line rationale
@@ -83,6 +91,8 @@ Top 2–3 assumptions most likely to be wrong, and how to test them.
 ## Nice-to-have
 - [ ] Feature — one-line rationale
 ```
+
+Phases hold the must-haves in build order. The slug is the feature's name everywhere else: its acceptance tests live in `acceptance/<slug>.*`. A box is checked only by `/ship`, with the version that shipped it.
 
 **.rubstack/product/competitors.md**
 ```
@@ -112,12 +122,3 @@ The visual and interaction register. What "delightful" means for this product.
 The 2–3 workflow or design choices that most affect the build.
 ```
 
-**.rubstack/product/CONTEXT.md** — the canonical domain vocabulary. Single source of truth for how all subsequent skills name things in code, docs, and conversations.
-```
-# Domain Glossary
-
-## [Term]
-[Precise one-sentence definition: what it IS in this product, not what it does]
-```
-
-Include every term that: could be confused with a similar concept; has a product-specific meaning; or was explicitly defined or debated during the interview. Do not add self-evident terms. Update immediately whenever a term is defined or sharpened — do not batch updates.

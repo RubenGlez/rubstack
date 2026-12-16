@@ -11,7 +11,7 @@ Shipping is outward-facing and hard to reverse. Never deploy, push a tag, or pub
 
 Verify the project is releasable:
 
-- `.rubstack/qa/report.md` — the latest report should have no open issues. If it does, list them and ask whether to ship anyway.
+- Open issues: acceptance tests still marked as expected failures ([acceptance-tests.md](../_shared/acceptance-tests.md)) on a feature the release includes. If there are any, list them by test name and ask whether to ship anyway. Pending features not in this release are fine.
 - `git status` — working tree must be clean and on the main (or designated release) branch. Uncommitted changes block the release.
 - If `.doctier.yml` exists: run `doctier check`. A non-zero exit means a misclassified or plaintext-committed doc — this blocks the release.
 - Run the project's static checks and test suite one final time. Any failure blocks the release.
@@ -30,12 +30,12 @@ Look for an existing procedure, in order:
 
 ## Step 3: Propose the release plan
 
-Determine the version bump from what shipped since the last tag (`git log <last-tag>..HEAD` and the feature specs): breaking → major, features → minor, fixes only → patch. If there is no version scheme yet, propose starting at `0.1.0`.
+Determine the version bump from what shipped since the last tag (`git log <last-tag>..HEAD`, and the acceptance files whose marker was removed since then): breaking → major, features → minor, fixes only → patch. If there is no version scheme yet, propose starting at `0.1.0`.
 
 Present the plan and wait for approval:
 
 > Releasing **v1.3.0**:
-> - Features: [list from specs/commits]
+> - Features: [slugs whose tests went from marked to passing, from the commits]
 > - Fixes: [list]
 > - Deploy: [procedure from Step 2]
 > - Changelog: [will update CHANGELOG.md / will include notes in tag message]
