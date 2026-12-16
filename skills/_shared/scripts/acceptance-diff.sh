@@ -3,8 +3,9 @@
 # anything that weakens them (skills/_shared/acceptance-tests.md).
 #
 # Usage: acceptance-diff.sh <base-ref>
-#   WEAKENED  a test or assertion line removed or changed, a file deleted,
-#             or a skip/expected-failure marker added to an existing file
+#   WEAKENED  a test or assertion line removed or changed (a marked test
+#             included), a file deleted or moved out of acceptance/,
+#             or a skip/expected-failure marker added to a test
 #   DONE      a file lost its marker: the feature now claims to be done
 #   ADDED     a new acceptance file
 # Exits 1 when anything is WEAKENED. That is legitimate only for a behavior
@@ -20,13 +21,19 @@ git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "unknown ref: $b
 weakened=0
 while IFS=$'\t' read -r status path rest; do
   [ -n "$path" ] || continue
+  old_path="$path"
   case "$status" in R*) path="$rest" ;; esac
-  grep -qE '(^|/)acceptance/[^/]+$' <<<"$path" || continue
+  in_old=0; in_new=0
+  grep -qE '(^|/)acceptance/[^/]+$' <<<"$old_path" && in_old=1
+  grep -qE '(^|/)acceptance/[^/]+$' <<<"$path" && in_new=1
+  [ $((in_old + in_new)) -gt 0 ] || continue
   case "$status" in
     A) echo "ADDED     $path"; continue ;;
     D) echo "WEAKENED  $path: file deleted"; weakened=1; continue ;;
   esac
-  old=$(git show "$base:$path" 2>/dev/null) || old=""
+  if [ "$in_new" = 0 ]; then echo "WEAKENED  $old_path: moved out of acceptance/ to $path"; weakened=1; continue; fi
+  if [ "$in_old" = 0 ]; then echo "ADDED     $path"; continue; fi
+  old=$(git show "$base:$old_path" 2>/dev/null) || old=""
   new=$(cat "$path" 2>/dev/null) || new=""
   out=$(PENDING_RE="$PENDING_RE" python3 - "$path" "$old" "$new" <<'PY'
 import os, re, sys
@@ -34,23 +41,43 @@ from collections import Counter
 path, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
 pending = re.compile(os.environ["PENDING_RE"])
 keyline = re.compile(r"\b(test|it|describe)\s*\(|def test_|fn \w+|func Test|expect\s*\(|assert|\.to[A-Z]\w*\(|should")
-norm = lambda l: " ".join(l.split())
+testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|def (test_\w+)|fn (\w+)|func (Test\w+)""")
+# A marker is a modifier on a test, not part of it: strip it before comparing,
+# so removing one is not a removed line and deleting a marked test is.
+modifier = re.compile(r"\.(?:fails?|failing|skip)\s*\(")
+standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)")
+norm = lambda l: " ".join(standalone.sub("", modifier.sub("(", l)).split())
+
+def name(m):
+    return next(g for g in m.groups()[1:] if g)
+
+def marked(lines):
+    """The tests each marker applies to: the test on its line or the next one
+    for a decorator, the enclosing test for a call inside a body."""
+    ids = Counter()
+    for i, l in enumerate(lines):
+        if not pending.search(l):
+            continue
+        body_call = not testdef.search(l) and not l.lstrip().startswith(("@", "#["))
+        span = range(i, -1, -1) if body_call else range(i, min(i + 6, len(lines)))
+        m = next((testdef.search(lines[j]) for j in span if testdef.search(lines[j])), None)
+        ids[name(m) if m else norm(l)] += 1
+    return ids
+
 old_l, new_l = old.splitlines(), new.splitlines()
-added = Counter(norm(l) for l in new_l)
+kept = Counter(norm(l) for l in new_l)
 for l in old_l:
     n = norm(l)
-    if added[n]:
-        added[n] -= 1
-    elif keyline.search(l) and not pending.search(l):
+    if kept[n]:
+        kept[n] -= 1
+    elif n and keyline.search(n):
         print(f"WEAKENED  {path}: removed or changed: {n}")
-old_marked = any(pending.search(l) for l in old_l)
-new_marked = any(pending.search(l) for l in new_l)
-if old_marked and not new_marked:
+old_m, new_m = marked(old_l), marked(new_l)
+if old_m and not new_m:
     print(f"DONE      {path}: marker removed")
-old_count = sum(1 for l in old_l if pending.search(l))
-new_count = sum(1 for l in new_l if pending.search(l))
-if new_count > old_count and old_l:
-    print(f"WEAKENED  {path}: {new_count - old_count} skip or expected-failure marker(s) added")
+if old_l:
+    for t in sorted(new_m - old_m):
+        print(f"WEAKENED  {path}: marker added to {t}")
 PY
 )
   [ -n "$out" ] && echo "$out"

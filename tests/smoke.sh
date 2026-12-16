@@ -320,16 +320,41 @@ t_diff_flags_weakening() {
     && sed -i.bak "s/^test(/test.skip(/" tests/acceptance/other.spec.ts && rm tests/acceptance/*.bak \
     && ! out=$(bash "$DIFF" HEAD) \
     && grep -q 'WEAKENED .*export.spec.ts: removed or changed: expect(y).toBe(2)' <<<"$out" \
-    && grep -q 'WEAKENED .*other.spec.ts: 1 skip' <<<"$out")
+    && grep -q "WEAKENED .*other.spec.ts: marker added to given q" <<<"$out")
 }
 t_diff_flags_deletion() {
   local d; d=$(acc_repo)
   (cd "$d" && git rm -q tests/acceptance/other.spec.ts && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*other.spec.ts: file deleted' <<<"$out")
 }
+t_diff_flags_renamed_weakening() {
+  local d; d=$(acc_repo)
+  (cd "$d" && git mv tests/acceptance/export.spec.ts tests/acceptance/exports.spec.ts \
+    && grep -v 'toBe(2)' tests/acceptance/exports.spec.ts > x && mv x tests/acceptance/exports.spec.ts && git add -A \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*exports.spec.ts: removed or changed: expect(y).toBe(2)' <<<"$out")
+}
+t_diff_flags_moved_marker() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "import pytest\n\n@pytest.mark.xfail(strict=True)\ndef test_a():\n    assert a()\n\ndef test_b():\n    assert b()\n" > tests/acceptance/test_x.py \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "import pytest\n\ndef test_a():\n    assert a()\n\n@pytest.mark.xfail(strict=True)\ndef test_b():\n    assert b()\n" > tests/acceptance/test_x.py \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*test_x.py: marker added to test_b' <<<"$out")
+}
+t_diff_flags_deleted_pending_test() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test.fails('given a', () => expect(a()).toBe(1))\ntest('given b', () => expect(b()).toBe(1))\n" > tests/acceptance/x.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given b', () => expect(b()).toBe(1))\n" > tests/acceptance/x.spec.ts \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q "WEAKENED .*x.spec.ts: removed or changed: test('given a'" <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
+check "acceptance-diff compares a renamed file with its old path" t_diff_flags_renamed_weakening
+check "acceptance-diff flags a marker moved to another test" t_diff_flags_moved_marker
+check "acceptance-diff flags a deleted pending test"     t_diff_flags_deleted_pending_test
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 
