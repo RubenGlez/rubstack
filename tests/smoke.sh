@@ -407,6 +407,19 @@ t_diff_runner_markers_removed_ok() {
     && printf "Deno.test({\n  name: 'given c',\n  fn() { assert(f()) },\n})\n" > n/acceptance/u.test.ts \
     && out=$(bash "$DIFF" HEAD) && [ "$(grep -c '^DONE' <<<"$out")" = 3 ])
 }
+# A marker that moves to another criterion inside a Deno.test object or a
+# pgTAP TODO block is a weakening: the first criterion now runs unmarked.
+t_diff_flags_moved_runner_markers() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p a/acceptance n/acceptance \
+    && printf "SELECT plan(2);\nSELECT todo_start('pending');\nSELECT ok(f());\nSELECT todo_end();\nSELECT ok(g());\n" > a/acceptance/q.sql \
+    && printf "Deno.test({\n  name: 'given a',\n  ignore: true,\n  fn() { assert(a()) },\n})\nDeno.test({\n  name: 'given b',\n  fn() { assert(b()) },\n})\n" > n/acceptance/u.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "SELECT plan(2);\nSELECT ok(f());\nSELECT todo_start('pending');\nSELECT ok(g());\nSELECT todo_end();\n" > a/acceptance/q.sql \
+    && printf "Deno.test({\n  name: 'given a',\n  fn() { assert(a()) },\n})\nDeno.test({\n  name: 'given b',\n  ignore: true,\n  fn() { assert(b()) },\n})\n" > n/acceptance/u.test.ts \
+    && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q 'q.sql: marker added' <<<"$out" && grep -q "u.test.ts: marker added to given b" <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -417,6 +430,7 @@ check "acceptance-diff flags a deleted pending test"     t_diff_flags_deleted_pe
 check "acceptance-diff accepts removing an in-body test.fail()" t_diff_inline_marker_removed_ok
 check "acceptance-diff flags a removed user action"     t_diff_flags_removed_action
 check "acceptance-diff accepts removing pgTAP, Maestro and Deno markers" t_diff_runner_markers_removed_ok
+check "acceptance-diff flags a marker moved inside Deno.test or pgTAP" t_diff_flags_moved_runner_markers
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

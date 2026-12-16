@@ -60,12 +60,44 @@ def norm(l):
 def name(m):
     return next(g for g in m.groups()[1:] if g)
 
+todo_start = re.compile(r"todo_start\s*\(")
+todo_end = re.compile(r"todo_end\s*\(")
+deno_test = re.compile(r"\bDeno\.test\s*\(")
+prop_name = re.compile(r"""\bname\s*:\s*(['"`])(.+?)\1""")
+
+def owner(lines, i):
+    """Runners whose marker names no test: a pgTAP TODO block covers the
+    assertions up to todo_end, a Deno.test({...}) option belongs to its name."""
+    if todo_start.search(lines[i]):
+        covered = []
+        for x in lines[i + 1:]:
+            if todo_end.search(x):
+                break
+            n = norm(x)
+            if n and not comment.match(n):
+                covered.append(n)
+        return "TODO block: " + " | ".join(covered)
+    start = next((j for j in range(i, -1, -1) if deno_test.search(lines[j])), None)
+    if start is None or testdef.search(lines[start]):
+        return None
+    for j in range(start, len(lines)):
+        if j > start and deno_test.search(lines[j]):
+            break
+        m = prop_name.search(lines[j])
+        if m:
+            return m.group(2)
+    return None
+
 def marked(lines):
     """The tests each marker applies to: the test on its line or the next one
     for a decorator, the enclosing test for a call inside a body."""
     ids = Counter()
     for i, l in enumerate(lines):
         if not pending.search(l):
+            continue
+        own = owner(lines, i)
+        if own:
+            ids[own] += 1
             continue
         body_call = not testdef.search(l) and not l.lstrip().startswith(("@", "#["))
         span = range(i, -1, -1) if body_call else range(i, min(i + 6, len(lines)))
