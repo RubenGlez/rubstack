@@ -1,6 +1,10 @@
 # Doc store: `.rubstack/`
 
-Every workflow skill keeps internal docs (product vision, competitors, specs, ADRs, QA reports) under `.rubstack/`, tracked in git so they are backed up, merged, and visible in every worktree. How they are stored depends on who can read the repository:
+`.rubstack/` holds what the code can't say: the product's intent. Idea and market research, audience and positioning, competitors, roadmap, UX direction, all under `.rubstack/product/`, tracked in git so they are backed up, merged, and visible in every worktree.
+
+Engineering knowledge never goes here. Specs are acceptance tests ([acceptance-tests.md](acceptance-tests.md)), constraints are checks, and decisions are commit bodies ([git-workflow.md](git-workflow.md)). A project that still has `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `.rubstack/product/CONTEXT.md` dissolves them with `/migrate-docs`.
+
+How the product docs are stored depends on who can read the repository:
 
 | Repo | Mode | `.rubstack/` in git | doctier |
 |---|---|---|---|
@@ -39,8 +43,8 @@ Skills that write `.rubstack/` docs end by refreshing the index that tells agent
   <!-- rubstack:docs:begin — managed by rubstack skills, do not edit by hand -->
   Read these for project context:
 
-  - `.rubstack/product/product.md` — audience, positioning, features
-  - `.rubstack/engineering/architecture.md` — stack and system design
+  - `.rubstack/product/product.md` — audience, positioning, vocabulary
+  - `.rubstack/product/roadmap.md` — phases and features
   <!-- rubstack:docs:end -->
   ```
 
