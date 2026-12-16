@@ -1,6 +1,7 @@
 ---
 name: improve-codebase-architecture
-description: Find deepening opportunities in a codebase, informed by the domain language in .rubstack/product/CONTEXT.md and the decisions in .rubstack/adr/. Use when the user wants to improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, or make a codebase more testable and AI-navigable.
+description: Find refactors that turn shallow modules into deep ones, then grill one with you.
+disable-model-invocation: true
 ---
 
 # Improve Codebase Architecture
@@ -26,13 +27,13 @@ Key principles (see [LANGUAGE.md](LANGUAGE.md) for the full list):
 - **The interface is the test surface.**
 - **One adapter = hypothetical seam. Two adapters = real seam.**
 
-This skill is _informed_ by the project's domain model. The domain language gives names to good seams; ADRs record decisions the skill should not re-litigate.
+This skill is _informed_ by the project's domain model. The domain types and the product's Vocabulary give names to good seams; past decisions, recorded in commit bodies and enforced by checks, are not re-litigated without reason.
 
 ## Process
 
 ### 1. Explore
 
-Read `.rubstack/product/CONTEXT.md` for domain vocabulary and any ADRs in `.rubstack/adr/` that are relevant to the area you're touching.
+Read the domain types and the Vocabulary in `.rubstack/product/product.md`. For the area you're touching, note the checks that pin its structure (import rules, architecture tests) and run [/why](../why/SKILL.md) on anything that looks deliberately shaped.
 
 Then use the Agent tool with `subagent_type=Explore` to walk the codebase. Don't follow rigid heuristics — explore organically and note where you experience friction:
 
@@ -56,9 +57,9 @@ Present candidates directly in the conversation as markdown. For each candidate:
 
 End with a **Top recommendation**: which candidate you'd tackle first and why.
 
-**Use `.rubstack/product/CONTEXT.md` vocabulary for the domain, and [LANGUAGE.md](LANGUAGE.md) vocabulary for the architecture.** If CONTEXT.md defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
+**Use the domain types and the product's Vocabulary for the domain, and [LANGUAGE.md](LANGUAGE.md) vocabulary for the architecture.** If the domain has an `Order` type, talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
 
-**ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly (e.g. _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
+**Recorded decisions**: if a candidate contradicts a decision in the record (a commit's `Why:`, a check that forbids it), only surface it when the friction is real enough to reopen it. Mark it clearly (e.g. _"contradicts the layering rule from `a1b2c3d`, but worth reopening because…"_). Don't list every theoretical refactor a recorded decision rules out.
 
 Do NOT propose interfaces yet. After presenting candidates, ask the user: "Which of these would you like to explore?"
 
@@ -68,7 +69,6 @@ Once the user picks a candidate, drop into a grilling conversation. Walk the des
 
 Side effects happen inline as decisions crystallize:
 
-- **Naming a deepened module after a concept not in `.rubstack/product/CONTEXT.md`?** Add the term there — same discipline as the rest of the rubstack workflow. Create the file if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update `.rubstack/product/CONTEXT.md` right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones. Write to `.rubstack/adr/NNNN-short-slug.md` following the format in [../dev-plan/REFERENCE.md](../dev-plan/REFERENCE.md).
+- **Naming a deepened module after a new concept, or sharpening a fuzzy one?** The name lives in the type. If it's a product term, add it to the Vocabulary in `.rubstack/product/product.md` too.
+- **User rejects the candidate with a load-bearing reason?** Offer to encode it: _"Want me to add a check so future reviews can't re-suggest this?"_ (an import rule or architecture test whose failure message gives the reason), committed with a `Why:` body. Only offer when a future explorer would need it; skip ephemeral reasons ("not worth it right now") and self-evident ones. If no check can express it, it isn't recorded: a re-suggestion later is cheaper than prose that drifts.
 - **Want to explore alternative interfaces for the deepened module?** See [INTERFACE-DESIGN.md](INTERFACE-DESIGN.md).

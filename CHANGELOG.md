@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.0 — 2026-12-16
+
+The code is the documentation, and the plugin gets smaller. Following [pstack](https://github.com/cursor/plugins/tree/main/pstack), skills stop writing engineering docs: what can be checked becomes a check or a script, and why lives in the commit that made the choice. Product intent stays in `.rubstack/product/`.
+
+**Breaking: where knowledge lives**
+
+- Feature specs are acceptance tests, one file per feature in an `acceptance/` folder, with the runner's strict expected-failure marker while pending ([acceptance-tests.md](skills/_shared/acceptance-tests.md)). Status is read from the markers. There are no `Status:` lines, `features.md`, `architecture.md`, `implementation-plan.md`, ADRs, `qa/report.md` or `CONTEXT.md` any more.
+- Commits that make a non-obvious choice carry a `Why:` paragraph, and PR bodies gain a `## Why` section. New `/why` reads decisions back from commits, PRs, issues and checks.
+- `/dev-plan` encodes the plan as code: the stack with its gates (typecheck, lint, test runner, CI, a check per constraint), domain types, and pending acceptance tests per must-have.
+- `/implement` subagents make their feature's acceptance tests pass and remove the marker; they now run those tests. `/qa` runs the suite, drives the real app, and turns every failure into a test. No QA report.
+- `/product-plan` writes the vocabulary into `product.md` and phases with feature slugs into `roadmap.md`. AGENTS.md points at `.rubstack/product/` with one static line; there is no managed doc index.
+- `/migrate-docs` dissolves existing engineering docs: specs into acceptance tests (each run before deciding its marker), architecture notes and ADRs into checks plus a commit body per ADR, the implementation plan into roadmap phases, the QA report into marked tests, `CONTEXT.md` into the product vocabulary.
+
+**Breaking: fewer skills**
+
+- `/evolve` merges into `/product-plan`, which now interviews on the whole product or on one change.
+- `/update-docs` is gone: `/implement` updates user docs in the phase's PR, `/ship` checks them in pre-flight and keeps CHANGELOG and roadmap, and the AGENTS.md prose pass is the new manual `/no-prose`. The chain is `ideate → product-plan → dev-plan → implement → qa → ship`.
+- `/review-diff` is gone: `skills/_shared/scripts/acceptance-diff.sh` lists every acceptance-test change since a base ref and fails on a weakening (any removed or changed code line, a skip or expected-failure marker added to a test, a deleted file); `/implement` and `/task` run it. For a code review, use the built-in `/code-review`.
+- `/next-step` is gone: the SessionStart status names the next skill, computed from legacy docs, product docs, roadmap slugs without tests and pending markers.
+- `/write-a-skill` moves out of the plugin into this repo's `.claude/skills/`.
+- Every skill except `/task` and `/why` is user-invoked (`disable-model-invocation`), so the plugin's always-loaded descriptions drop from ~6,500 to ~630 characters per session. Type a skill's name to run it. A scheduled task that runs `/metrics` must start its prompt with `/metrics`.
+- The harness migration (`migration/from-harness.sh`, the `.harness/` recipes in `/migrate-docs`) is retired.
+
+**Checks**
+
+- Smoke tests enforce that no skill names the dissolved docs, that every skill has a README row, that skills calling `gh` go through `github-access.md`, that only `/task` and `/why` are model-invoked, and that `acceptance-diff.sh` flags weakenings. CI ShellChecks the shared scripts.
+
 ## 0.1.3 — 2026-11-27
 
 - `/metrics` reads what users say: a new "User voice" step (Step 5) counts in-app survey and feedback responses per product since the last read (choice distributions, "ticked everything" and single-pick counts, segment splits, the shown → opened → submitted funnel, paraphrased free-text themes), drops test answers, and compares against the previous read. It counts the app's own capture event when the config names one, since the analytics tool's survey view can hold fewer rows. Only counts and paraphrased themes are stored, and survey demand can back a bet's rationale but never be its metric. It also reads a per-product feedback mailbox through the Gmail connector when the config sets `feedback_email`, and reports each channel separately. The dashboard gets a "Voz del usuario" section per product. Later steps are renumbered.

@@ -1,152 +1,104 @@
 ---
 name: implement
-description: Classify planned features as autonomous or human-approval-required, then implement the current phase as parallel vertical slices — one subagent per feature. Use after dev-plan (and optionally prototype) has produced complete feature specs.
+description: Implement the current roadmap phase as parallel slices, each making its acceptance tests pass.
+disable-model-invocation: true
 ---
 
 # Implement
 
+A feature's spec is its acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md)). Implementing it means making them pass and removing their marker. Status is never written down: it is read from the tests.
+
 ## Step 1: Read the context
 
-Read everything. Subagents start with no conversation context but have full repo access — your job is to orient them with the right pointers, not to transcribe files into their prompts.
+Subagents start with no conversation context but have full repo access. Your job is to orient them with pointers, not to transcribe files into their prompts.
 
-**Internal docs**
-- `.rubstack/engineering/architecture.md` — stack, components, data flow, constraints
-- `.rubstack/engineering/implementation-plan.md` — phases and task ordering
-- `.rubstack/engineering/features.md` — the feature spec sections (read the relevant ones)
-- `.rubstack/adr/` — architectural decisions that constrain implementation
-- `.rubstack/product/CONTEXT.md` — domain vocabulary (use these terms exactly in all code)
+- `.rubstack/product/roadmap.md`: the phases and each must-have's slug. The current phase is the lowest one with a pending feature.
+- The acceptance tests: `[test tree]/acceptance/<slug>.*` for each feature in the phase. Pending = still marked.
+- `.rubstack/product/product.md` (Vocabulary) and the domain types in code: the names to use.
+- `AGENTS.md`, the manifests, and the static checks and test commands the project gates on.
+- Recent history (`git log`), and [/why](../why/SKILL.md) on anything a slice will change that looks deliberate.
 
-**Codebase**
-- `AGENTS.md` — conventions, naming, patterns, do-not-edit files
-- `README.md` — public description, install/run instructions
-- Scan key directories: identify what files exist, what each does, what's absent
-- Check `package.json` / `pyproject.toml` / `go.mod` — dependencies and scripts
-
-Build a dependency map:
-- Which features are `planned`?
-- Which phase is current — the lowest phase number with `planned` features?
-- Within the current phase, are any features dependent on others in the same phase?
-
-If there is a conflict between `implementation-plan.md` and a feature spec, the feature spec takes precedence — it is the authoritative technical reference. Use `implementation-plan.md` only for phase ordering and task dependencies.
+Build a dependency map: which pending features in the phase need another one first (a shared entity, an endpoint another feature calls)?
 
 ## Step 2: Classify features as HITL or AFK
 
-Before implementing anything, classify each `planned` feature in the current phase:
+**AFK** (autonomous): ALL must be true:
+- The feature has an acceptance file whose tests cover its roadmap entry
+- The stack and data shapes it needs exist in code
+- No security, authentication or authorisation decision remains open
+- No irreversible data migration with loss risk
+- No external contract that downstream consumers depend on changes
 
-**AFK** (can be implemented autonomously) — ALL must be true:
-- The feature spec has complete, verifiable acceptance criteria
-- The architecture and tech choices are fully defined in `architecture.md`
-- No security, authentication, or authorisation decisions remain open
-- No irreversible data migrations with loss risk
-- No external API contracts that affect downstream consumers
+**HITL** (needs a human first): ANY one is enough:
+- A roadmap must-have with no acceptance file, or tests that leave its main behavior unasserted
+- An architectural choice the code and its history don't settle
+- Security, auth or data-loss risk
+- An external contract change (public API, a schema other systems use)
 
-**HITL** (needs human approval before proceeding) — ANY one is sufficient:
-- Architectural decisions not resolved in `architecture.md` or ADRs
-- Security, auth, or data-loss risk
-- Acceptance criteria are vague or missing
-- External contract changes (public API, database schema used by other systems)
-- Significant design ambiguity that a spec gap would leave the agent to guess on
-
-For each HITL feature: state the specific question that needs answering before implementation can proceed. Do not implement HITL features — surface the question to the user and wait for resolution.
+For each HITL feature, state the specific question that blocks it.
 
 ## Step 3: Confirm scope with the user
 
-Present:
-- Current phase name and number
-- AFK features you will implement (parallel)
-- HITL features with their blocking question
-- Any sequencing constraints within the AFK batch
+Present the phase, the AFK features (parallel), the HITL features with their question, and any ordering inside the AFK batch.
 
-Example:
 > "Phase 1 — Foundation:
 > - **AFK (parallel)**: user-authentication, project-creation
-> - **HITL — blocked**: database-schema → Question: the spec says 'soft delete', but the architecture doc says 'hard delete'. Which applies here?
+> - **HITL — blocked**: database-schema → the tests delete a project and expect it gone, but the roadmap says deleted projects are restorable for 30 days. Soft or hard delete?
 >
-> I'll implement the AFK features in parallel. The database-schema feature needs your answer first. Proceed?"
+> I'll implement the AFK features in parallel. database-schema needs your answer first. Proceed?"
 
-Wait for confirmation. If HITL features have blocking questions, wait for answers before continuing.
+Wait for confirmation and for answers to the blocking questions.
 
-**Persist every answer before implementing.** A HITL resolution given in chat is not durable — if it stays in the conversation, next session re-reads the same vague spec and re-asks the same question, and the subagent (which never sees this conversation) builds against the old spec. So before a resolved feature moves into the AFK batch, write the decision into the doc that owns it, in your own checkout:
-- Vague or missing acceptance criterion → patch the criterion in the feature's section of `.rubstack/engineering/features.md`.
-- Architectural or stack choice → update `.rubstack/engineering/architecture.md`, and open an ADR in `.rubstack/adr/` if it constrains future work.
-- Security / auth / data decision → record it in the feature spec and, if cross-cutting, an ADR.
-
-Only after the resolution is on disk does the feature become AFK. Then commit: `git add .rubstack && git commit -m "docs: persist HITL resolutions"`. Step 4 worktrees are created from HEAD — an uncommitted spec fix never reaches the subagent.
+**Encode every answer before implementing.** An answer left in chat never reaches the subagent and is re-asked next session. Turn it into code in your own checkout: a missing or vague criterion becomes a test (marked pending) in the feature's acceptance file; an architectural or security choice becomes a type, lint or test where it can, and the reason goes in the commit body. Commit (`test: encode HITL resolutions` with a `Why:` body) before Step 4: worktrees are created from HEAD.
 
 ## Step 4: Implement as vertical slices
 
+Each subagent implements ONE feature end-to-end, from the user-facing entry point (UI, CLI command, API endpoint) to storage, and only what this feature needs at each layer. Each feature is demoable the moment its agent finishes.
 
-Each agent implements ONE feature end-to-end through all layers — not one layer across all features.
+Subagent worktrees go under `.claude/worktrees/`. Before spawning, make sure that path is gitignored (`grep -qxF '.claude/worktrees/' .gitignore || echo '.claude/worktrees/' >> .gitignore`) so an interrupted run can't leave worktrees for a later `git add`.
 
-A vertical slice means: from the user-facing entry point (UI interaction, CLI command, API endpoint) all the way through to storage, for this feature only. The agent implements exactly what this feature needs at each layer — not shared infrastructure, not future-proofing, not refactors.
-
-This ensures each feature is independently demoable and verifiable the moment the agent finishes.
-
-Subagent worktrees are created under `.claude/worktrees/`. Before spawning, make sure that path is gitignored (`grep -qxF '.claude/worktrees/' .gitignore || echo '.claude/worktrees/' >> .gitignore`) so an interrupted run that skips the Step 7 cleanup can't leave untracked worktrees that get committed by a later `git add`.
-
-### For each AFK feature, spawn one subagent
-
-See [REFERENCE.md](REFERENCE.md) for the prompt structure: the feature spec and shared context docs referenced by path, a short codebase orientation, and the implementation instructions.
-
-### If features within the phase depend on each other
-
-Implement blocking features first (sequentially), then run the remaining independent features in parallel.
+Spawn one subagent per AFK feature with the prompt in [REFERENCE.md](REFERENCE.md). Blocking features go first, sequentially; the rest run in parallel.
 
 ## Step 5: Merge
 
-Run the whole phase on a feature branch, never the default branch, and publish it as a PR per [../_shared/git-workflow.md](../_shared/git-workflow.md) once Step 7 is done.
+Run the phase on a feature branch, never the default branch, and publish it as a PR per [git-workflow.md](../_shared/git-workflow.md) once Step 7 is done.
 
-Subagents read `.rubstack/` in their worktrees but must never edit it — the specs are the orchestrator's contract (parallel spec writes merge byte-wise but conflict semantically). They report their results instead (see [REFERENCE.md](REFERENCE.md)); you are the only writer of `.rubstack/`.
+Merge one branch at a time so each conflict is attributable: `git merge <worktree-branch> --no-edit`.
 
-Slices are meant to be independent, but any two features that touched a shared seam (router, schema, `package.json`, config, DI wiring) will collide on merge. Merge one branch at a time so each conflict is attributable:
-
-```bash
-git merge <worktree-branch> --no-edit   # repeat, one branch at a time
-```
-
-**If a merge conflicts**, resolve it so both features' intent survives — never blindly take one side, and never drop a sibling's change to make the conflict go away. The common cases:
-- Shared list/registry (routes, exports, schema fields): keep both additions.
-- Same line changed two ways: re-read both feature specs to decide the correct combined behavior.
-- If you can't resolve confidently, `git merge --abort`, leave that feature unmerged, and mark it `blocked` with the conflict as the reason. Do not guess.
+**If a merge conflicts**, resolve it so both features' intent survives; never drop a sibling's change to make the conflict go away. A shared list or registry (routes, exports, schema fields) keeps both additions. The same line changed two ways is settled by both features' acceptance tests: the merged code must pass both. If you can't resolve it confidently, `git merge --abort` and leave that feature blocked with the conflict as the reason.
 
 ## Step 6: Integration check
 
-Each slice was validated alone, against static checks only. The merged tree has never been exercised. Before writing anything back, run the project's static checks on the integrated tree (typecheck, build, lint — the same commands subagents ran):
+Each slice passed alone; the merged tree hasn't been run. Run the static checks and the whole test suite on it.
 
-- If they pass, continue.
-- If a merge broke something the individual slices didn't — a duplicate symbol, a type mismatch across the seam, a now-missing import — fix what the integration broke. Keep these fixes minimal and at the seam; do not redesign a feature here.
-- If the breakage needs real design work, leave it: mark the affected feature `blocked` with the integration failure as the reason, and surface it in Step 8.
+- Green → continue.
+- A merge broke something the slices didn't (a duplicate symbol, a type mismatch across the seam, a missing import, a sibling's acceptance test) → fix it minimally, at the seam. Don't redesign a feature here.
+- The breakage needs real design work → revert that feature's merge, leaving its tests marked, and report it blocked.
 
-Behavioral verification still belongs to `/qa` — Step 6 only confirms the merged tree is internally consistent.
+Then check that no slice bought its pass by weakening a test: run [`acceptance-diff.sh`](../_shared/scripts/acceptance-diff.sh) with the commit you were on before Step 5's first merge (`bash <path to this skill>/../_shared/scripts/acceptance-diff.sh <base>`). Any `WEAKENED` line means that feature isn't done: revert its merge. For each `DONE` line, read the file and confirm its tests drive the real surface, not a stub or an internal; if one doesn't, revert that merge too. For a second opinion on the code itself, the built-in `/code-review` reads the diff for bugs and broken AGENTS.md rules; its findings don't block, list them in Step 8.
 
-Then run [/review-diff](../review-diff/SKILL.md) with the commit you were on before Step 5's first merge as the fixed point. It reads the diff, it doesn't run it, so it stays within this skill's static-only contract. A Spec finding that a feature's acceptance criterion is missing or partial means that feature isn't done: confirm the gap yourself against the quoted criterion and the code, then mark it `blocked` with the gap as the reason. Drop findings you can't confirm. Standards findings don't block; list them in Step 8.
+Booting the real app and walking the user's flows stays with `/qa`.
 
-## Step 7: Write back docs, clean up worktrees
+## Step 7: Clean up worktrees
 
-From each subagent's final message, update its feature's section in `.rubstack/engineering/features.md`: set the Status line to the final `done` or `blocked` (accounting for any merge or integration outcome above), and add the reported implementation note. Make these edits in your own checkout and commit them (`git add .rubstack && git commit -m "docs: phase [N] status write-back"`) — subagents never write `.rubstack/`, so this is the only write.
-
-Then clean up every worktree and branch:
+There is nothing to write back: a done feature is one whose marker is gone and whose tests pass, and a blocked one still carries its marker. Remove every worktree and merged branch:
 
 ```bash
 git worktree remove .claude/worktrees/<agent-id>   # repeat for each
 git branch -d <worktree-branch>                    # merged branches only
 ```
 
-For a feature whose merge was aborted or that ended `blocked`, its branch is unmerged — **keep it.** Deleting it would need `git branch -D`, which the block-dangerous-git hook stops, and doing so would strand the feature's work. Remove only its worktree, and name the surviving branch in the Step 8 report so the work is recoverable.
+Keep the branch of a blocked or aborted feature: deleting it needs `git branch -D`, which the block-dangerous-git hook stops, and would strand the work. Name it in the report.
 
-Do this before reporting. Leaving *merged* branches or worktrees behind clutters `git worktree list` and the repo.
+## Step 8: User docs and report
 
-## Step 8: Report
+If the phase changed what a user sees, does or installs, update the README or other user docs in the same PR ([writing.md](../_shared/writing.md)); you write them, not the subagents, so parallel slices can't collide there.
 
-After all merges, the integration check, and cleanup are done:
+Write the report as the PR body's `## Why` and `## Evidence`, and show it to the user:
 
-- List every feature: final status (`done` / `blocked`), files created or modified
-- For `blocked` features: the exact reason (spec gap, merge conflict, or integration failure) and what would unblock them
-- For `done` features: one-line summary of what was built
-- Note any seam fixes you made during the integration check
-- `/review-diff` Standards findings, as follow-ups
+- Every feature: done or blocked, and the files it touched
+- Blocked: the exact reason (unclear criterion, merge conflict, integration failure, review finding) and what would unblock it
+- Seam fixes from the integration check
+- `/code-review` findings, if you ran it, as follow-ups
 
-Recommend next step:
-- All AFK done, no HITL: "Run /qa to verify Phase [N], or /implement for Phase [N+1]."
-- HITL features pending: "Resolve [question] to unblock [feature]."
-- Blocked features: "Resolve the blockers listed above before continuing."
+Recommend: all AFK done → "Run /qa to verify Phase [N] on the real app." HITL pending → "Answer [question] to unblock [feature]." Blocked → "Resolve the blockers above first."

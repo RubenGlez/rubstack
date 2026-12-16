@@ -1,6 +1,6 @@
 # rubstack
 
-Rubén's software factory for Claude Code: a chain of skills that takes a product from idea to shipped release, plus guard hooks. It runs the same on your machine and in [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web). It started as a Claude Code–only rework of [harness](https://github.com/RubenGlez/harness).
+Rubén's software factory for Claude Code: a chain of skills that takes a product from idea to shipped release, plus guard hooks. The code is the documentation: specs are acceptance tests, constraints are checks, and every decision's reason is in the commit that made it. It runs the same on your machine and in [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web). It started as a Claude Code–only rework of [harness](https://github.com/RubenGlez/harness).
 
 ## Install
 
@@ -10,18 +10,19 @@ Rubén's software factory for Claude Code: a chain of skills that takes a produc
 
 Signed in with an API key instead? Install per machine: `/plugin install rubstack --marketplace RubenGlez/rubstack`.
 
-Call skills by name (`/implement`); use `/rubstack:implement` only on a name clash. To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`.
+Call skills by name (`/implement`); use `/rubstack:implement` only on a name clash. To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`; the repo's own `/write-a-skill` covers adding a skill.
+
+Only `/task` and `/why` fire on their own from what you say ("fix X", "why is Y like this"). Every other skill runs when you type its name, so the plugin costs almost no context in sessions that don't use it.
 
 ## Workflow
 
 ```mermaid
 flowchart TD
     ideate["/ideate"] --> productPlan["/product-plan"] --> devPlan["/dev-plan"]
-    evolve["/evolve"] --> devPlan
     devPlan --> prototype["/prototype"]
     devPlan --> implement["/implement"]
     prototype -. optional .-> implement
-    implement --> qa["/qa"] --> updateDocs["/update-docs"] --> ship["/ship"]
+    implement --> qa["/qa"] --> ship["/ship"]
     ship -->|next phase| implement
 ```
 
@@ -29,54 +30,60 @@ Where to start:
 
 - **New product:** `/ideate`.
 - **Code but no docs:** `/product-plan` (it reads the codebase first). Scattered docs: `/migrate-docs` first.
-- **New feature on a shipped product:** `/evolve`, then `/dev-plan`.
-- **Bug fix, tweak, small feature:** `/task`. It escalates to `/evolve` if the change is bigger than it looked.
-- **Not sure:** `/next-step`.
+- **New feature on a shipped product:** `/product-plan` for that one change, then `/dev-plan`.
+- **Bug fix, tweak, small feature:** `/task`. It escalates to `/product-plan` if the change is bigger than it looked.
+- **Not sure:** start a session; the status box at the top names the next skill.
 
 | Skill | What it does | Writes |
 |---|---|---|
 | `/ideate` | Researches the market and decides whether to pursue the idea | `product/idea.md` |
-| `/product-plan` | Interviews you on audience, positioning, features, roadmap and UX | `product/*.md`, `CONTEXT.md` |
-| `/evolve` | Product interview for a change to a shipped product | updates `product/*.md` |
-| `/dev-plan` | Architecture, stack, and a spec with Given/When/Then criteria per feature | `engineering/architecture.md`, `implementation-plan.md`, `features/*.md`, ADRs |
-| `/prototype` | Optional: throwaway code to answer one design question | findings in the feature spec |
-| `/implement` | Implements the current phase as parallel vertical slices (static checks only) | code |
-| `/qa` | Tests every acceptance criterion, fixes simple failures, flags gaps | `qa/report.md` |
-| `/update-docs` | Syncs internal and public docs with the code | stale docs |
+| `/product-plan` | Interviews you on the whole product (audience, positioning, features, roadmap, UX) or on one change to it | `product/*.md` |
+| `/dev-plan` | Interviews you on architecture and stack, then encodes it: stack and gates, domain types, pending acceptance tests | code, tests |
+| `/prototype` | Optional: throwaway code to answer one design question | a check and a commit with the finding |
+| `/implement` | Implements the current phase as parallel vertical slices, each making its acceptance tests pass | code |
+| `/qa` | Runs the suite, drives the real app, fixes simple failures and turns the rest into marked tests | tests, PR evidence |
 | `/ship` | Pre-flight, version and tag, changelog, deploy, live check | release, roadmap |
 
-Paths are under `.rubstack/`. `/implement → /qa → /update-docs` repeats per roadmap phase; `/ship` closes a phase.
+`product/` paths are under `.rubstack/`. `/implement → /qa` repeats per roadmap phase; `/ship` closes a phase.
 
 ### Other skills
 
 | Skill | What it does |
 |---|---|
-| `/task` | One small change as a verified slice, syncing its feature spec; playbooks for bugs, refactors and perf |
-| `/review-diff` | Reviews a diff against repo standards and against the feature spec |
+| `/task` | One small change as a verified slice, with its tests changed alongside; playbooks for bugs, refactors and perf |
 | `/interrogate` | Adversaries try to break a change; only findings proven by a run count |
-| `/next-step` | Recommends the next skill from the repo and docs |
-| `/migrate-docs` | Moves existing docs (or a harness `.harness/` folder) into `.rubstack/`; fleet mode for many repos |
+| `/why` | Answers why the code is the way it is from commits, PRs and checks |
+| `/no-prose` | Turns enforceable lines in AGENTS.md and rules files into checks and deletes the rest that restates code |
+| `/migrate-docs` | Moves product docs into `.rubstack/product/` and dissolves engineering docs into tests, checks and commits; fleet mode for many repos |
 | `/handoff` | Writes a handoff document so the next session can continue |
 | `/zoom-out` | Maps the modules and callers in an unfamiliar area |
 | `/improve-codebase-architecture` | Finds refactors that turn shallow modules into deep ones |
 | `/address-cves` | Finds and fixes high and critical dependency CVEs across all your repos |
 | `/metrics` | Fleet-wide traction, user-voice and discoverability review; scores last run's recommendations |
-| `/write-a-skill` | Creates a new rubstack skill |
 
-## Project docs: `.rubstack/`
+## Where knowledge lives
 
-Skills keep product and engineering docs in `.rubstack/`, tracked in git ([doc-store.md](skills/_shared/doc-store.md)):
+| What | Where |
+|---|---|
+| A feature's spec and status | Acceptance tests, one file per feature; pending ones carry the runner's expected-failure marker ([acceptance-tests.md](skills/_shared/acceptance-tests.md)) |
+| A constraint | A test, type or lint that fails with the rule's name |
+| Why something is the way it is | The `Why:` body of the commit that did it ([git-workflow.md](skills/_shared/git-workflow.md)); `/why` reads it back |
+| Product intent: idea, audience, roadmap, UX | `.rubstack/product/`, tracked in git ([doc-store.md](skills/_shared/doc-store.md)) |
+
+There are no architecture docs, ADRs, spec files or QA reports. Projects that have them (rubstack before 0.2.0, or their own) dissolve them with `/migrate-docs`.
+
+`.rubstack/product/` storage:
 
 - **Private repos:** plain files, nothing to set up.
 - **Public repos:** encrypted with [doctier](https://github.com/RubenGlez/doctier); `/ideate`, `/product-plan` and `/migrate-docs` set it up. A fresh clone needs `doctier init` and `doctier unlock` once.
 
-Before making a private repo public, purge `.rubstack/` from its history: old commits hold it in plaintext.
+Before making a private repo public, purge `.rubstack/` from its history: old commits hold it in plaintext. In a public repo, commit bodies are public too: product strategy stays in `.rubstack/product/`.
 
 ## Hooks
 
 - **Guards:** block irreversible git commands and commits of prototype code.
 - **Design lint:** checks `DESIGN.md` after each edit.
-- **Session start:** shows workflow status and, in the cloud, decrypts `.rubstack/` in public repos.
+- **Session start:** shows features done, pending and without tests, names the next skill, flags old engineering docs, and, in the cloud, decrypts `.rubstack/` in public repos.
 
 ## Cloud sessions
 
@@ -102,13 +109,8 @@ In claude.ai/code → environment → Edit, on a **personal** environment:
 
 `/metrics` keeps its state (config, bets, weekly snapshots) in the database of a private Artifact titled "rubstack metrics", never in a repo. Each run pulls it to `~/.rubstack/metrics` with ArtifactData, runs `skills/metrics/scripts/weekly.sh`, and pushes the new snapshot and any state changes back. A weekly cloud Routine whose prompt does that pull and push runs it without GitHub access; run `/metrics` locally at least every 14 days so GitHub traffic data isn't lost.
 
-## Migrating from harness
-
-1. On your machine, run `bash migration/from-harness.sh` from a clone of this repo. It copies harness metrics state to `~/.rubstack/metrics` for the next `/metrics` run to upload, uninstalls harness, and creates the cloud key. Safe to re-run.
-2. In each project, run `/migrate-docs` (or its fleet mode from your workspace).
-
 ## Credits
 
-- [Matt Pocock's skills](https://github.com/mattpocock/skills): HITL/AFK slices in `/implement` (`to-issues`), the feedback loop in `/qa` (`diagnose`), `CONTEXT.md` and ADRs (`grill-with-docs`), the `/task` bug-fix loop (`diagnosing-bugs`), `/review-diff` (`code-review`), `/write-a-skill` guidance (`writing-for-agents`), the PR body shape in `_shared/git-workflow.md` (`pr`, after Dex Horthy's `show-me`), and `/prototype`, `/handoff` and `/zoom-out`.
+- [Matt Pocock's skills](https://github.com/mattpocock/skills): HITL/AFK slices in `/implement` (`to-issues`), the feedback loop in `/qa` (`diagnose`), the product vocabulary (`grill-with-docs`), the `/task` bug-fix loop (`diagnosing-bugs`), the repo's `/write-a-skill` guidance (`writing-for-agents`), the PR body shape in `_shared/git-workflow.md` (`pr`, after Dex Horthy's `show-me`), and `/prototype`, `/handoff` and `/zoom-out`.
 - [Andrej Karpathy's CLAUDE.md](https://github.com/multica-ai/andrej-karpathy-skills/blob/main/CLAUDE.md): behavioral guidelines folded into the skills and `_shared/principles/`.
-- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan: `_shared/principles/`, the `/task` playbooks, and `/interrogate`.
+- [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan: `_shared/principles/`, the `/task` playbooks, `/interrogate`, `/why`, `/no-prose`, user-invoked skills by default, and the code-is-the-documentation direction of 0.2.0.

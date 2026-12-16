@@ -70,14 +70,14 @@ t_frontmatter() {
   python3 - "$ROOT" <<'PY'
 import sys
 from pathlib import Path
-for p in Path(sys.argv[1], 'skills').rglob('SKILL.md'):
+for p in [*Path(sys.argv[1], 'skills').rglob('SKILL.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('SKILL.md')]:
     head = p.read_text().split('---')[1]
     assert 'name:' in head and 'description:' in head, p
 PY
 }
 
 t_workflow_chain() {
-  for s in ideate product-plan dev-plan prototype implement qa update-docs ship; do
+  for s in ideate product-plan dev-plan prototype implement qa ship; do
     [ -f "$ROOT/skills/$s/SKILL.md" ] || return 1
   done
 }
@@ -87,7 +87,7 @@ t_relative_links_resolve() {
 import re, sys
 from pathlib import Path
 bad = []
-for md in Path(sys.argv[1], 'skills').rglob('*.md'):
+for md in [*Path(sys.argv[1], 'skills').rglob('*.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('*.md')]:
     text = re.sub(r'```.*?```', '', md.read_text(), flags=re.S)  # skip example templates
     for target in re.findall(r'\]\(([^)#\s]+\.md)(?:#[^)]*)?\)', text):
         if target.startswith('http'):
@@ -99,12 +99,9 @@ if bad:
 PY
 }
 
-# Claude Code only, and the doc store is .rubstack/. .harness may only appear
-# in the migration itself or in lines that send the user to /migrate-docs.
+# Claude Code only, and the doc store is .rubstack/.
 t_no_stale_refs() {
-  ! grep -rniE 'codex|opencode|runtime-parallelism|update\.sh|setup\.sh' "$ROOT/skills" "$ROOT/scripts" \
-  && ! grep -rn '\.harness' "$ROOT/skills" "$ROOT/scripts" \
-       | grep -v -e 'skills/migrate-docs/' -e 'migrate-docs' -e 'scripts/hooks/rubstack-status.sh'
+  ! grep -rniE 'codex|opencode|runtime-parallelism|update\.sh|setup\.sh|\.harness/' "$ROOT/skills" "$ROOT/scripts"
 }
 
 t_no_macos_only() { ! grep -rnE 'launchctl|launchd|pbcopy|osascript|/Library/' "$ROOT/skills" "$ROOT/scripts"; }
@@ -116,11 +113,72 @@ t_doctier_only_via_doc_store() {
       | grep -v -e '_shared/doc-store.md' -e '_shared/doctier-bootstrap.md' -e 'migrate-docs/REFERENCE.md'
 }
 
+# Code is the documentation: specs are acceptance tests, decisions are commit
+# bodies. Only the skills that dissolve or detect the old engineering docs may
+# name them.
+t_no_engineering_docs() {
+  ! grep -rnE '\.rubstack/(engineering|adr|qa)|CONTEXT\.md' "$ROOT/skills" \
+      | grep -v -e 'skills/migrate-docs/' -e '_shared/doc-store.md'
+}
+
+# The scripts and the acceptance-test convention must agree on what a
+# pending test looks like.
+t_pending_pattern_shared() {
+  local re
+  re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$ROOT/skills/_shared/scripts/acceptance-lib.sh")
+  [ -n "$re" ] && grep -qF "grep -rlE '$re'" "$ROOT/skills/_shared/acceptance-tests.md"
+}
+
+# README is the user-facing map: every skill has a row, every row a skill.
+t_readme_lists_skills() {
+  python3 - "$ROOT" <<'PY'
+import re, sys
+from pathlib import Path
+root = Path(sys.argv[1])
+skills = {p.name for p in (root / 'skills').iterdir() if p.is_dir() and not p.name.startswith('_')}
+readme = (root / 'README.md').read_text()
+rows = set(re.findall(r'^\| `/([a-z0-9-]+)`', readme, flags=re.M))
+missing, stale = skills - rows, rows - skills
+if missing or stale:
+    print('missing from README:', sorted(missing), 'not a skill:', sorted(stale)); sys.exit(1)
+PY
+}
+
+# gh is unauthenticated in the cloud: a skill that calls it must route through
+# github-access.md for the MCP fallback.
+t_gh_via_github_access() {
+  local d
+  for d in "$ROOT"/skills/*/; do
+    case "$d" in */_shared/) continue ;; esac
+    if grep -rqE '\bgh (api|repo|pr|issue|run|release|search)' "$d"; then
+      grep -q 'github-access.md' "$d/SKILL.md" || { echo "$d"; return 1; }
+    fi
+  done
+}
+
+# The plugin loads in every session of the account, so only skills the agent
+# must reach from ordinary words may put their description in context.
+MODEL_INVOKED="task why"
+t_user_invoked_by_default() {
+  local f n bad=0
+  for f in "$ROOT"/skills/*/SKILL.md; do
+    n=$(basename "$(dirname "$f")")
+    case " $MODEL_INVOKED " in *" $n "*) continue ;; esac
+    grep -q '^disable-model-invocation: true' "$f" || { echo "$n"; bad=1; }
+  done
+  return "$bad"
+}
+
 check "Every SKILL.md has name and description"        t_frontmatter
+check "Only $MODEL_INVOKED are model-invoked; the rest are user-invoked" t_user_invoked_by_default
+check "README has one row per skill"                    t_readme_lists_skills
+check "Skills that call gh link github-access.md"       t_gh_via_github_access
+check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs
+check "acceptance-lib.sh and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
 check "Skills reach doctier only through doc-store.md" t_doctier_only_via_doc_store
 check "Workflow chain skills all exist"                t_workflow_chain
 check "Relative .md links in skills resolve"           t_relative_links_resolve
-check "No Codex/OpenCode/installer or stale .harness refs" t_no_stale_refs
+check "No Codex/OpenCode/installer or .harness refs"     t_no_stale_refs
 check "No macOS-only commands in skills or hooks"      t_no_macos_only
 
 # ── 3. Guard hooks ─────────────────────────────────────────────────────────────
@@ -170,8 +228,8 @@ chmod +x "$STUB_BIN/doctier"
 
 new_project() {
   local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack/qa && touch .doctier.yml \
-    && printf -- '-----BEGIN AGE ENCRYPTED FILE-----\nxx\n' > .rubstack/qa/report.md \
+  (cd "$d" && git init -q && mkdir -p .rubstack/product && touch .doctier.yml \
+    && printf -- '-----BEGIN AGE ENCRYPTED FILE-----\nxx\n' > .rubstack/product/product.md \
     && git add -A && git -c user.email=t@t -c user.name=t commit -qm init)
   echo "$d"
 }
@@ -185,30 +243,139 @@ t_no_key_no_doctier() {
 }
 t_key_unlocks() {
   rm -f "$FAKE_HOME/doctier.log" "$FAKE_HOME/env"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" | grep -q 'decrypted .rubstack/' \
+  run_session_start "$p" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" | grep 'decrypted .rubstack/' >/dev/null \
     && grep -q '^unlock key=.*rubstack_doctier' "$FAKE_HOME/doctier.log" \
     && grep -q 'DOCTIER_SSH_KEY' "$FAKE_HOME/env" \
     && [ "$(stat -c %a "$FAKE_HOME/.ssh/rubstack_doctier" 2>/dev/null || stat -f %Lp "$FAKE_HOME/.ssh/rubstack_doctier")" = 600 ] \
-    && grep -q plaintext "$p/.rubstack/qa/report.md"
+    && grep -q plaintext "$p/.rubstack/product/product.md"
 }
 t_bad_key_reported() {
   rm -f "$FAKE_HOME/.ssh/rubstack_doctier"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep -q 'not a base64-encoded private key'
-}
-t_legacy_layout() {
-  local d; d=$(tmpdir); mkdir -p "$d/.harness"
-  run_session_start "$d" | grep -q 'run /migrate-docs'
+  run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep 'not a base64-encoded private key' >/dev/null
 }
 t_always_exit_0() { run_session_start /nonexistent >/dev/null; }
+t_status_from_tests() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test('given x, when y, then z', () => {})\n" > tests/acceptance/done.spec.ts \
+    && printf "test.fails('given x, when y, then z', () => {})\n" > tests/acceptance/todo.spec.ts \
+    && printf "@pytest.mark.xfail(strict=True)\ndef test_x(): pass\n" > tests/acceptance/test_later.py \
+    && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q 'Features : 1 done · 2 pending · 0 without tests' <<<"$out" && grep -q 'Next     : /implement$' <<<"$out"
+}
+t_next_dev_plan() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .rubstack/product \
+    && touch .rubstack/product/product.md \
+    && printf -- '## Phase 1: Core\n- [ ] `csv-export` CSV export\n- [ ] `share_link` Share\n- [x] `login` Login\n' > .rubstack/product/roadmap.md \
+    && printf "test('given x', () => {})\n" > tests/acceptance/test_share_link.py \
+    && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q '1 done · 0 pending · 1 without tests' <<<"$out" && grep -q 'Next     : /dev-plan$' <<<"$out"
+}
+t_next_ideate() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .rubstack && touch .rubstack/.keep && git add -A)
+  run_session_start "$d" | grep 'Next     : /ideate' >/dev/null
+}
+t_legacy_docs_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .rubstack/adr .rubstack/product && touch .rubstack/adr/0001-x.md .rubstack/product/product.md && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q 'engineering docs to dissolve: .rubstack/adr$' <<<"$out" && grep -q 'Next     : /migrate-docs$' <<<"$out"
+}
 
 check "Injects no global rules (empty output outside a project)" t_no_global_rules
 check "Without RUBSTACK_DOCTIER_KEY, doctier is untouched" t_no_key_no_doctier
 check "With the key, writes it 0600 and unlocks .rubstack/" t_key_unlocks
 check "Reports a malformed key"                          t_bad_key_reported
-check "Points legacy .harness/ repos at /migrate-docs"   t_legacy_layout
 check "Exits 0 even when the project dir is missing"     t_always_exit_0
+check "Reads feature status from acceptance test markers" t_status_from_tests
+check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
+check "Suggests /ideate when there are no product docs"   t_next_ideate
+check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 
-# ── 5. Metrics collector ───────────────────────────────────────────────────────
+# ── 5. Acceptance tests ────────────────────────────────────────────────────────
+
+section "5. Acceptance tests"
+
+DIFF="$ROOT/skills/_shared/scripts/acceptance-diff.sh"
+acc_repo() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test.fails('given a, when b, then c', () => {\n  expect(x).toBe(1)\n  expect(y).toBe(2)\n})\n" > tests/acceptance/export.spec.ts \
+    && printf "test('given q', () => { expect(1).toBe(1) })\n" > tests/acceptance/other.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base)
+  echo "$d"
+}
+t_diff_marker_removed_ok() {
+  local d; d=$(acc_repo)
+  (cd "$d" && sed -i.bak 's/test\.fails(/test(/' tests/acceptance/export.spec.ts && rm tests/acceptance/*.bak \
+    && out=$(bash "$DIFF" HEAD) && grep -q '^DONE .*export.spec.ts' <<<"$out")
+}
+t_diff_flags_weakening() {
+  local d; d=$(acc_repo)
+  (cd "$d" && grep -v 'toBe(2)' tests/acceptance/export.spec.ts > x && mv x tests/acceptance/export.spec.ts \
+    && sed -i.bak "s/^test(/test.skip(/" tests/acceptance/other.spec.ts && rm tests/acceptance/*.bak \
+    && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q 'WEAKENED .*export.spec.ts: removed or changed: expect(y).toBe(2)' <<<"$out" \
+    && grep -q "WEAKENED .*other.spec.ts: marker added to given q" <<<"$out")
+}
+t_diff_flags_deletion() {
+  local d; d=$(acc_repo)
+  (cd "$d" && git rm -q tests/acceptance/other.spec.ts && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*other.spec.ts: file deleted' <<<"$out")
+}
+t_diff_flags_renamed_weakening() {
+  local d; d=$(acc_repo)
+  (cd "$d" && git mv tests/acceptance/export.spec.ts tests/acceptance/exports.spec.ts \
+    && grep -v 'toBe(2)' tests/acceptance/exports.spec.ts > x && mv x tests/acceptance/exports.spec.ts && git add -A \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*exports.spec.ts: removed or changed: expect(y).toBe(2)' <<<"$out")
+}
+t_diff_flags_moved_marker() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "import pytest\n\n@pytest.mark.xfail(strict=True)\ndef test_a():\n    assert a()\n\ndef test_b():\n    assert b()\n" > tests/acceptance/test_x.py \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "import pytest\n\ndef test_a():\n    assert a()\n\n@pytest.mark.xfail(strict=True)\ndef test_b():\n    assert b()\n" > tests/acceptance/test_x.py \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q 'WEAKENED .*test_x.py: marker added to test_b' <<<"$out")
+}
+t_diff_flags_deleted_pending_test() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test.fails('given a', () => expect(a()).toBe(1))\ntest('given b', () => expect(b()).toBe(1))\n" > tests/acceptance/x.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given b', () => expect(b()).toBe(1))\n" > tests/acceptance/x.spec.ts \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q "WEAKENED .*x.spec.ts: removed or changed: test('given a'" <<<"$out")
+}
+t_diff_inline_marker_removed_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test('given a', async () => {\n  test.fail();\n  expect(a()).toBe(1)\n})\n" > tests/acceptance/x.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given a', async () => {\n  expect(a()).toBe(1)\n})\n" > tests/acceptance/x.spec.ts \
+    && out=$(bash "$DIFF" HEAD) && grep -q '^DONE .*x.spec.ts' <<<"$out")
+}
+t_diff_flags_removed_action() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test('given a', async ({ page }) => {\n  // open the export menu\n  await page.click('#export')\n  await expect(page.locator('#menu')).toBeVisible()\n})\n" > tests/acceptance/x.spec.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given a', async ({ page }) => {\n\n  await expect(page.locator('#menu')).toBeVisible()\n})\n" > tests/acceptance/x.spec.ts \
+    && ! out=$(bash "$DIFF" HEAD) && grep -q "WEAKENED .*x.spec.ts: removed or changed: await page.click('#export')" <<<"$out" \
+    && ! grep -q 'open the export menu' <<<"$out")
+}
+
+check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
+check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
+check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
+check "acceptance-diff compares a renamed file with its old path" t_diff_flags_renamed_weakening
+check "acceptance-diff flags a marker moved to another test" t_diff_flags_moved_marker
+check "acceptance-diff flags a deleted pending test"     t_diff_flags_deleted_pending_test
+check "acceptance-diff accepts removing an in-body test.fail()" t_diff_inline_marker_removed_ok
+check "acceptance-diff flags a removed user action"     t_diff_flags_removed_action
+
+# ── 6. Metrics collector ───────────────────────────────────────────────────────
 
 section "5. Metrics collector"
 

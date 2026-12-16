@@ -1,49 +1,54 @@
 # Implement — Reference
 
-## Subagent Prompt Contents
+## Subagent prompt contents
 
-Subagents run in an **isolated git worktree** created from HEAD. `.rubstack/` is git-tracked (plaintext in private repos; doctier-encrypted in public ones, checking out decrypted), so subagents READ internal docs directly by path — do not paste doc contents into prompts. They must never WRITE `.rubstack/`: the specs are the orchestrator's contract, so it stays the sole writer (parallel spec writes merge byte-wise via doctier's merge driver but conflict semantically). Anything a subagent must see has to be committed before the worktree is created (Step 3 guarantees this for specs). Each subagent prompt must include:
+Subagents run in an **isolated git worktree** created from HEAD, so anything they must see has to be committed first (Step 3 guarantees it for HITL answers). Give them paths, never pasted files. Each prompt includes:
 
-**1. Feature spec** *(by path)*
-"Your spec is the `[Feature Name]` section for your feature in `.rubstack/engineering/features.md`. Read it first and follow it exactly."
+**1. The spec, by path**
+"Your feature is `[slug]`. Its spec is `[test tree]/acceptance/[slug].[ext]`: every test there is a criterion. Read it first. Its roadmap entry in `.rubstack/product/roadmap.md` says why the feature exists."
 
-**2. Context docs** *(by path)*
+**2. Context, by path**
 ```
 Read before writing any code:
-- .rubstack/engineering/architecture.md — stack, components, data flow, constraints
-- .rubstack/product/CONTEXT.md (if it exists) — domain vocabulary; use these terms exactly
-- AGENTS.md — conventions, naming, patterns, do-not-edit files
+- skills/_shared/acceptance-tests.md in the rubstack plugin ([absolute path]): the rules for acceptance tests
+- The domain types in [path], and the Vocabulary in .rubstack/product/product.md: use these names
+- AGENTS.md: conventions that no check enforces
 ```
 
-**3. Codebase orientation** *(short paragraph, not file contents)*
-Which directories the feature touches, what already exists that can be reused, and any files siblings in this phase are likely to modify. The subagent reads files itself as it needs them — orient, don't transcribe.
+**3. Codebase orientation** (a short paragraph, not file contents)
+Which directories the feature touches, what already exists to reuse, and which files siblings in this phase are likely to modify.
 
 **4. Instructions**
 ```
-Implement the feature described in the spec as a vertical slice:
-- Start from the user-facing entry point (UI, CLI command, or API endpoint)
-- Trace the path through to the data layer
-- Implement only what this specific feature needs at each layer
-- Do not implement shared infrastructure unless this feature requires it
-- Do not refactor existing code unless the feature cannot work without it
-- Touch only what the feature needs: match existing style, don't improve adjacent code,
-  comments or formatting, and remove only imports or code your own change left unused
-- No speculative abstractions, options or configurability the spec doesn't ask for
-- When adding a library, use its latest stable version and the repo's package manager
-  (pnpm for new JavaScript projects); check its current API with Context7 if available
-- Read any file before modifying it — other agents may be working in parallel
-- Before marking the feature done, run the project's static checks if they exist
-  (typecheck, build, lint — e.g. tsc, npm run build, cargo check) and fix what your
-  changes broke. Do not run the test suite, start servers, or do behavioral
-  verification — /qa owns that.
-- If static checks fail for reasons unrelated to your changes, note it in the
-  implementation note and continue.
-- Use the domain vocabulary exactly as defined in `.rubstack/product/CONTEXT.md` for all identifiers
-- Do NOT edit or commit anything under `.rubstack/` — it is read-only for you; never
-  `git add .rubstack`. Report results instead: in your final message, state the final
-  Status (`done` or `blocked`) and a brief implementation note describing what was
-  built (or, if blocked, exactly what's missing). The orchestrator writes these to
-  the feature spec after merging your branch.
+Implement the feature as a vertical slice:
+- Start from the user-facing entry point (UI, CLI command, or API endpoint) and trace
+  the path through to the data layer, implementing only what this feature needs
+- No shared infrastructure unless this feature requires it, no refactors unless the
+  feature cannot work without them
+- Touch only what the feature needs: match existing style, don't improve adjacent
+  code, comments or formatting, and remove only what your own change left unused
+- No speculative abstractions, options or configurability the tests don't ask for
+- When adding a library, use its latest stable version and the repo's package
+  manager (pnpm for new JavaScript projects); check its current API with Context7
+  if available
+- Read any file before modifying it: other agents may be working in parallel
+- If you make a non-obvious choice (a library, a data shape, an approach you
+  rejected), commit it with a body that has a Why: paragraph
+
+Done means, in this order:
+1. The static checks pass (typecheck, build, lint).
+2. Every test in your acceptance file passes with its expected-failure marker
+   removed. Removing the marker is the only change you may make to that file:
+   never edit, loosen, skip or delete an assertion or a test. If a test looks
+   wrong, stop and report it as blocked with the test name and why.
+3. The unit and integration tests near the code you touched still pass.
+Do not boot the whole app or walk user flows: /qa does that.
+
+If static checks or unrelated tests fail for reasons outside your change, say so
+and continue. Never edit anything under .rubstack/.
+
+Final message: `done` or `blocked`; the files you changed; for blocked, exactly
+what is missing or which test you believe is wrong.
 ```
 
-Do not share other features' specs with a subagent unless the spec explicitly lists them as dependencies.
+Do not hand a subagent other features' acceptance files unless its feature depends on them.

@@ -1,6 +1,7 @@
 ---
 name: qa
-description: Test implemented features against their acceptance criteria, fix simple failures, and write a QA report. Use after implement has finished a phase, or when you want to verify that implemented features work as specified.
+description: Run the suite and drive the real app like a user; every failure becomes a test.
+disable-model-invocation: true
 ---
 
 # QA
@@ -14,10 +15,11 @@ When writing test steps or evaluating failures, always ask: "Is this testing wha
 ## Step 1: Read the context
 
 Read:
-- `.rubstack/engineering/features.md` — acceptance criteria for every `done` feature
-- `.rubstack/product/ux.md` — core user workflows to validate end-to-end
-- `AGENTS.md` and `README.md` — how to install and run the project
-- `package.json` / `pyproject.toml` / `Makefile` / `go.mod` — available test and run commands
+- The acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md)): every unmarked file in `acceptance/` is a feature that claims to be done
+- `.rubstack/product/roadmap.md`: which features the phase covers
+- `.rubstack/product/ux.md`: the core user workflows to walk end-to-end
+- `AGENTS.md` and `README.md`: how to install and run the project
+- `package.json` / `pyproject.toml` / `Makefile` / `go.mod`: the test and run commands
 
 Determine:
 - **Project type**: web app, CLI, REST API, library, mobile
@@ -26,11 +28,11 @@ Determine:
 
 ## Step 2: Build a feedback loop
 
-Before running any test, identify the fastest, most deterministic signal for each feature. A good feedback loop is: fast (seconds, not minutes), deterministic (same result every run), and sharp (clearly signals pass or fail).
+Before driving anything, pick the fastest, most deterministic way to observe each feature in the real app. A good feedback loop is fast (seconds, not minutes), deterministic (same result every run), and sharp (clearly signals pass or fail).
 
-Work through this list in order — use the first approach that fits:
+Work through this list in order; use the first approach that fits:
 
-1. **Failing test** — does an existing test already cover this criterion? Run it.
+1. **The acceptance test itself**: if it drives the real surface, run it against the real build, not a test double.
 2. **curl / HTTP script** — for API features, a one-liner that hits the endpoint and checks the response
 3. **CLI with fixtures** — for CLI features, run the command with a known input and diff the output
 4. **Headless browser** — for web features, Playwright with the shortest possible script
@@ -38,86 +40,75 @@ Work through this list in order — use the first approach that fits:
 
 For each feature, decide which approach gives the clearest signal before proceeding to Step 3.
 
-If a criterion is flaky (non-deterministic): do not mark it as passing. Investigate the source of flakiness — it is almost always a real bug or missing synchronisation, not noise to ignore.
+If a check is flaky (non-deterministic), it is not passing. Investigate the source of flakiness — it is almost always a real bug or missing synchronisation, not noise to ignore.
 
-## Step 3: Run existing tests
+## Step 3: Run the whole suite
 
-If a test suite exists, run it:
-```
-npm test / pytest / go test ./... / cargo test / bundle exec rspec
-```
+Run every test, acceptance included (`npm test`, `pytest`, `go test ./...`, `cargo test`, ...). Record total, passing, failing and still-marked per feature. A failing acceptance test on a feature with no marker is a regression: it goes to Step 5 first.
 
-Record: total / passing / failing. Note which features each failing test relates to. Do not stop here — test suites rarely cover full acceptance criteria from a user perspective.
+A green suite is where this skill starts, not where it ends. The tests only check what someone thought to write down.
 
-## Step 4: Test each feature
+## Step 4: Drive the real app
 
-Work through every `done` feature section in `.rubstack/engineering/features.md`. For each, verify every acceptance criterion using the feedback loop identified in Step 2.
+Boot the app the way a user gets it (the real start command, a fresh data dir, the real build) and walk each done feature's flow from `ux.md`. Then go off the script: the inputs, orders and states the tests don't try (empty, huge, repeated, interrupted, offline, a second tab, back button, bad input).
 
-Criteria are phrased Given/When/Then: reproduce the *Given* as setup state, perform the *When* as the user would, and assert only the *Then* — the observable outcome. If an older spec has a criterion without this structure, test it as written; do not rewrite it mid-QA.
+Each feature's acceptance test names are the minimum to see working with your own eyes; check that what the test asserts is what a user actually sees, since a test can pass against a surface the user never reaches.
 
 **Web app — use Playwright:**
 - Start the app
 - Walk through the user flow from `.rubstack/product/ux.md` relevant to this feature
 - Verify behavior through the UI, not by inspecting internal state or database records directly
-- Check edge cases from the feature spec (empty states, error states, validation messages)
+- Check the empty states, error states and validation messages, including the ones no test names
 
 **Mobile app — use Argent MCP:**
 - Run the app on an iOS simulator or Android emulator
 - Walk through the user flow and verify behavior through the UI, as for the web
 
 **CLI — use shell:**
-- Run commands with the inputs described in the spec
+- Run the commands with the inputs a user would give, and the ones they shouldn't
 - Verify stdout/stderr matches expected output for both happy path and error paths
 - Do not test by reading internal files the user wouldn't access
 
 **REST API — use shell / curl:**
-- Make requests to each endpoint in the spec
+- Make requests to each endpoint the feature exposes
 - Verify status codes, response shapes, and error responses through the API surface only
 - Do not verify by querying the database directly unless the feature's acceptance criterion explicitly requires it
 
 **Library — write and run a usage script:**
-- Exercise each public API in the spec through its public interface
+- Exercise each public API the feature exposes through its public interface
 - Do not call private methods or inspect internal state
 
-For each criterion: record ✅ pass or ❌ fail with a one-line note on what was observed.
+Record each check as ✅ or ❌ with a one-line note on what you observed, and keep the evidence (screenshot, transcript, response body) for the PR.
 
-**Adversarial pass for risky features.** Acceptance criteria only cover the paths someone thought of. For features that touch auth, payments, data migration, concurrency or external contracts, or that the user flags as contested, run [/interrogate](../interrogate/SKILL.md) scoped to that feature's commits. Each verified finding becomes a ❌ failure for Step 5; skip this for everything else.
+**Adversarial pass for risky features.** Acceptance criteria only cover the paths someone thought of. For features that touch auth, payments, data migration, concurrency or external contracts, or that the user flags as contested, read [interrogate](../interrogate/SKILL.md) and follow it, scoped to that feature's commits. Each verified finding becomes a ❌ for Step 5; skip this for everything else.
 
-## Step 5: Fix simple failures
+## Step 5: Encode every failure, fix the simple ones
 
-When the same kind of failure shows up a second time, prefer a test, lint or type that prevents it over a note in the report ([encode-lessons-in-structure](../_shared/principles/encode-lessons-in-structure.md)).
+Every ❌ becomes a test first: add it to the feature's acceptance file, named as the Given/When/Then of what should have happened, and watch it fail ([acceptance-tests.md](../_shared/acceptance-tests.md)). A failure that only shows up in the real app (a missing build step, a config the tests stub) gets the cheapest check that catches it: a smoke test that boots the real build, a CI step. When the same kind of failure shows up twice, fix the class with a type or lint ([encode-lessons-in-structure](../_shared/principles/encode-lessons-in-structure.md)).
 
-For each ❌ failure:
+Then fix it if ALL of these hold:
+- The fix touches fewer than ~30 lines in one or two files
+- The cause is clear (wrong condition, missing null check, typo, off-by-one)
 
-1. Read the relevant source code
-2. Identify the root cause
-3. Apply a fix if ALL of these are true:
-   - The fix touches fewer than ~30 lines
-   - It's contained to one or two files
-   - The cause is clear (wrong condition, missing null check, typo, off-by-one)
-4. Re-run the specific test to confirm the fix works
-5. If the fix is complex, cross-cutting, or requires design decisions: mark it `outstanding`
+Re-run the new test and the whole suite to confirm. Anything else stays open: leave its new test marked with the expected-failure marker, so the open issue lives in code and the suite stays green.
 
-**Never fix a failure by weakening an acceptance criterion or removing a test.**
+**Never fix a failure by weakening, skipping or deleting a test.**
 
-## Step 6: Write the QA report
+## Step 6: Commit and report
 
-Write `.rubstack/qa/report.md` (create directory if needed). The report is a STATUS document, not a history: keep exactly one dated run section — the latest — over a summary table with one row per run. When a new run is written, delete the previous run's detail section and add its summary row (git keeps the history). See [REFERENCE.md](REFERENCE.md) for the template.
+There is no QA report file. Commit the new tests and fixes on a branch with a `Why:` body naming what QA found ([git-workflow.md](../_shared/git-workflow.md)), and put the run in the PR body's `## Evidence`: per feature, what you drove and what you saw, with screenshots or transcripts. The open issues are the tests you left marked; list them by test name.
 
-Commit the report (with any Step 5 fixes, or on its own): `git add .rubstack && git commit -m "docs: QA report"` — worktrees and future sessions only see committed `.rubstack/` content.
-
-The "Architectural gaps" section is the post-mortem. If multiple failures share a root cause (missing abstraction, tight coupling, untested seam), document it there so `/update-docs` can decide whether to open an ADR.
+If several failures share one root cause (a missing abstraction, a seam nobody owns, an untested boundary), say so in the PR's `## Why` and recommend `/improve-codebase-architecture` on it.
 
 ## Step 7: Recommend next step
 
-Outstanding failures (the ones Step 5 didn't fix) need an owning skill — don't leave them as a description for the user to act on. Route each by size:
+Route each open failure by size:
 
-- **Outstanding failure, small and contained** (one feature, clear cause, no design decision): "Run /task to fix [failure]." `/task` verifies and re-syncs the spec; re-run /qa after.
-- **Outstanding failure, cross-cutting or needs design** (spans features, missing abstraction, ambiguous criterion): the feature spec is the problem, not just the code. "Re-spec [feature] via /dev-plan (or /evolve if the behavior itself is in question), then /implement it." Do not hand a vague failure straight to /implement — it will guess.
-- A failure never reaches /update-docs or /ship unfixed: shipping with open QA issues is a decision /ship forces you to make, not a default.
+- **Small and contained** (one feature, clear cause, no design decision): "Run /task to fix [test name]." Re-run /qa after.
+- **Cross-cutting or needs design** (spans features, missing abstraction, the criterion itself is in question): "Re-plan [feature] via /dev-plan (or /product-plan first if the behavior itself is in question), then /implement it." Don't hand a vague failure straight to /implement: it will guess.
+- An open failure never reaches /ship silently: shipping with marked tests on a done feature is a decision /ship makes you take.
 
-Then the standard transitions:
+Then:
 
-- **All criteria passing, no gaps**: "QA passed. Run /update-docs to wrap up."
-- **Failures fixed, none outstanding**: "Fixed [N] failures. Run /qa again to confirm."
-- **Architectural gaps found**: "Gaps documented in the report. Consider running /update-docs to record them as ADRs before proceeding."
+- **Everything passed**: "QA passed. Run /ship."
+- **Failures fixed, none open**: "Fixed [N] failures. Run /qa again to confirm."

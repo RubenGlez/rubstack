@@ -1,6 +1,6 @@
 # Bug fix
 
-The spec is right, the code is wrong. Principles: [fix root causes](../../_shared/principles/fix-root-causes.md), [attack the premise](../../_shared/principles/attack-the-premise.md), [prove it works](../../_shared/principles/prove-it-works.md).
+The tests are right, or missing; the code is wrong. Principles: [fix root causes](../../_shared/principles/fix-root-causes.md), [attack the premise](../../_shared/principles/attack-the-premise.md), [prove it works](../../_shared/principles/prove-it-works.md).
 
 Redact secrets in every command, output and artifact you show (`<REDACTED>`); build loops against env vars so credentials stay in the environment.
 

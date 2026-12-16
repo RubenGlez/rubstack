@@ -1,6 +1,7 @@
 ---
 name: handoff
-description: Compact the current conversation into a handoff document so the next agent or session can continue without reading the history. Use at the end of any phase, or when the user is wrapping up and wants a clean starting point for the next session.
+description: Write a handoff document so the next session can continue without this conversation.
+disable-model-invocation: true
 ---
 
 # Handoff
@@ -9,16 +10,16 @@ description: Compact the current conversation into a handoff document so the nex
 
 A single markdown document that gives a fresh agent everything it needs to pick up exactly where this session left off — without reading this conversation.
 
-Reference, don't duplicate. Do not re-paste content that already exists in `.rubstack/` files or other artifacts — link to them instead.
+Reference, don't duplicate. Do not re-paste what already exists in `.rubstack/product/`, the tests, commits or other artifacts: point to them instead.
 
 ## Step 1: Gather what exists
 
 Identify:
-- Every `.rubstack/` file written or updated this session (path + one-line summary of what changed)
+- Every commit made this session, and every `.rubstack/product/` file changed
 - Every code file created or modified (path + what changed)
 - Any public root files updated (README.md, DESIGN.md, CHANGELOG.md)
 - Any outstanding issues or blockers
-- Any decisions made in conversation that are NOT yet captured in `.rubstack/adr/`
+- Any decisions made in conversation that are NOT yet in a commit body or a check. Prefer committing them (a check, or a `Why:` body) over carrying them in the handoff
 
 ## Step 2: Write the handoff document
 
@@ -37,12 +38,12 @@ One paragraph: what this project is, where it sits in the development lifecycle,
 
 ## Current state
 - **Phase**: ideation / product / engineering / implementation / qa / docs
-- **Features done**: [list, or "none yet"]
-- **Features in progress**: [list, or "none"]
+- **Features done**: [slugs whose acceptance tests pass unmarked, or "none yet"]
+- **Features in progress**: [slugs still marked, and the branch, or "none"]
 - **Blockers**: [list, or "none"]
 
 ## Key decisions made in conversation
-Only decisions NOT already in .rubstack/adr/. Omit ephemeral reasoning ("chose X because it was faster today") — only capture things that would surprise a future agent.
+Only decisions NOT already in a commit body or a check. Omit ephemeral reasoning ("chose X because it was faster today") — only capture things that would surprise a future agent.
 
 ## Artifacts to read first
 In priority order for the next agent:

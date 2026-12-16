@@ -1,6 +1,7 @@
 ---
 name: metrics
-description: Measure traction and discoverability across all non-archived GitHub repos and their publications (npm, App Store, Play Store, web properties), read what users say in in-app surveys and feedback, judge each product against its own declared intent, score the previous run's recommendations, and issue a capped set of falsifiable new ones. Use when the user asks how their projects are doing, which repos have traction, what to double down on or kill, how their products rank in search or in AI assistants, or wants a periodic portfolio review across repos and stores.
+description: Fleet-wide traction, user-voice and discoverability review across your repos and stores, scoring last run's bets.
+disable-model-invocation: true
 ---
 
 # Metrics
@@ -41,7 +42,7 @@ The scripts work on a local mirror at `$RUBSTACK_METRICS_HOME` (default `~/.rubs
 
 A cloud Routine runs the same three steps every Monday. Without an authenticated `gh` (any cloud run), GitHub sources are recorded as gaps; only a local run fills in stars, releases and traffic. GitHub keeps traffic for 14 days, so tell the user when the last snapshot with traffic is more than 10 days old.
 
-**First run only**, on the user's machine (`--init` needs `gh` to discover repos). If no artifact titled **rubstack metrics** exists, publish one: a small page that reads the store, with `capabilities` `{"db": {"rules": [{"path": "state", "read": "admin", "write": "admin"}, {"path": "snapshots", "read": "admin", "write": "admin"}]}}`. Then build the mirror. If `migration/from-harness.sh` already left state in it, use that. Otherwise:
+**First run only**, on the user's machine (`--init` needs `gh` to discover repos). If no artifact titled **rubstack metrics** exists, publish one: a small page that reads the store, with `capabilities` `{"db": {"rules": [{"path": "state", "read": "admin", "write": "admin"}, {"path": "snapshots", "read": "admin", "write": "admin"}]}}`. Then build the mirror. Otherwise:
 
 ```bash
 RUBSTACK_METRICS_HOME=~/.rubstack/metrics python3 <skill>/scripts/collect.py --init      # config skeleton

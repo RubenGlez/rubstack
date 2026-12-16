@@ -1,6 +1,10 @@
 # Doc store: `.rubstack/`
 
-Every workflow skill keeps internal docs (product vision, competitors, specs, ADRs, QA reports) under `.rubstack/`, tracked in git so they are backed up, merged, and visible in every worktree. How they are stored depends on who can read the repository:
+`.rubstack/` holds what the code can't say: the product's intent. Idea and market research, audience and positioning, competitors, roadmap, UX direction, all under `.rubstack/product/`, tracked in git so they are backed up, merged, and visible in every worktree.
+
+Engineering knowledge never goes here. Specs are acceptance tests ([acceptance-tests.md](acceptance-tests.md)), constraints are checks, and decisions are commit bodies ([git-workflow.md](git-workflow.md)). A project that still has `.rubstack/engineering/`, `.rubstack/adr/`, `.rubstack/qa/` or `.rubstack/product/CONTEXT.md` dissolves them with `/migrate-docs`.
+
+How the product docs are stored depends on who can read the repository:
 
 | Repo | Mode | `.rubstack/` in git | doctier |
 |---|---|---|---|
@@ -16,7 +20,7 @@ Encryption only exists to keep business strategy and competitor research out of 
 Run this before writing the first `.rubstack/` doc. Skip it if `.rubstack/` is already tracked (`git ls-files .rubstack` is not empty).
 
 1. **Find the visibility.** With `gh` (see [github-access.md](github-access.md)): `gh repo view --json visibility -q .visibility`. In a cloud session: `gh api -X GET search/repositories -f q="repo:<owner>/<name>" --jq '.items[0].private'`. If the repo has no remote yet, ask the user whether it will be public; default to plain.
-2. **Public → encrypted mode.** Run [doctier-bootstrap.md](doctier-bootstrap.md) and stop here.
+2. **Public → encrypted mode.** Run [doctier-bootstrap.md](doctier-bootstrap.md), then go to step 4.
 3. **Private → plain mode.** Make sure prototype code can never be committed. Add this block to `.gitignore` if it is missing:
 
    ```gitignore
@@ -27,22 +31,17 @@ Run this before writing the first `.rubstack/` doc. Skip it if `.rubstack/` is a
    ```
 
    Then `git add .gitignore`. The docs themselves are committed as plain files by the calling skill.
+4. **Both modes.** [Point AGENTS.md at the product docs](#point-agentsmd-at-the-product-docs) and `git add AGENTS.md`.
 
-## Refresh the doc index in AGENTS.md
+## Point AGENTS.md at the product docs
 
-Skills that write `.rubstack/` docs end by refreshing the index that tells agents which docs to read, then committing it together with the docs.
+Once per repo, as the last step of Setup: make sure `AGENTS.md` (create it if the repo has none) has this line, and nothing else about `.rubstack/`:
 
-- **Encrypted mode:** `doctier agents --write` (it maintains the block between `<!-- doctier:begin -->` and `<!-- doctier:end -->`).
-- **Plain mode:** maintain this block yourself in `AGENTS.md` (create the file if the repo has none), listing every file under `.rubstack/` with a few words on what it holds. Rewrite the whole block each time from `git ls-files .rubstack` plus any new files; never edit text outside it.
+```markdown
+Product intent (audience, vocabulary, roadmap, UX) is in `.rubstack/product/`. Read it before product or scope decisions.
+```
 
-  ```markdown
-  <!-- rubstack:docs:begin — managed by rubstack skills, do not edit by hand -->
-  Read these for project context:
-
-  - `.rubstack/product/product.md` — audience, positioning, features
-  - `.rubstack/engineering/architecture.md` — stack and system design
-  <!-- rubstack:docs:end -->
-  ```
+In encrypted mode, add: `It is encrypted with doctier; run doctier init and doctier unlock once per clone.` There is no index of files to keep in sync: the folder holds a handful of files and an agent lists them itself. A repo with an older managed block (`<!-- rubstack:docs:begin -->` or `<!-- doctier:begin -->`) gets it replaced by this line.
 
 ## Changing visibility later
 
