@@ -1,6 +1,6 @@
 ---
 name: dev-plan
-description: Decide architecture, tech stack and data shapes through an interview, then encode the plan in code — the stack and its gates (typecheck, lint, test runner, CI), the domain types, and pending acceptance tests for every must-have feature — with the reasons in commit bodies. Use after product-plan or evolve to turn the product vision into a buildable, checkable plan.
+description: Decide architecture, tech stack and data shapes through an interview, then encode the plan in code — the stack and its gates (typecheck, lint, test runner, CI), the domain types, and pending acceptance tests for every must-have feature — with the reasons in commit bodies. Use after product-plan to turn the product vision into a buildable, checkable plan.
 ---
 
 # Dev Plan

@@ -38,7 +38,7 @@ Scan the entire repo for documentation. Do not limit yourself to obvious locatio
 
 **Existing rubstack structure** — read `.rubstack/` if present: `product/` is already in place; `engineering/`, `adr/`, `qa/` and `product/CONTEXT.md` are from rubstack before 0.2.0 and get dissolved.
 
-**Agent-facing prose** — `AGENTS.md`, `CLAUDE.md`, rules files: they get the same sort as Step 4 of [/update-docs](../update-docs/SKILL.md) after the migration.
+**Agent-facing prose** — `AGENTS.md`, `CLAUDE.md`, rules files: run [/no-prose](../no-prose/SKILL.md) on them after the migration.
 
 Build a complete inventory: path, one-line description, approximate size. Include everything — classify in the next step.
 
@@ -173,7 +173,7 @@ git add -A && git commit -m "docs: migrate documentation to rubstack layout"
 ### Suggested next step
 ```
 
-Suggest based on state: thin or missing product docs → `/product-plan`; roadmap must-haves without acceptance tests → `/dev-plan`; marked acceptance tests → `/implement` or `/task`; everything passing → `/qa`, then `/update-docs` for the AGENTS.md prose pass.
+Suggest based on state: thin or missing product docs → `/product-plan`; roadmap must-haves without acceptance tests → `/dev-plan`; marked acceptance tests → `/implement` or `/task`; everything passing → `/qa`; then `/no-prose` on AGENTS.md.
 
 ## Fleet mode
 

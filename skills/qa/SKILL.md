@@ -104,10 +104,10 @@ If several failures share one root cause (a missing abstraction, a seam nobody o
 Route each open failure by size:
 
 - **Small and contained** (one feature, clear cause, no design decision): "Run /task to fix [test name]." Re-run /qa after.
-- **Cross-cutting or needs design** (spans features, missing abstraction, the criterion itself is in question): "Re-plan [feature] via /dev-plan (or /evolve if the behavior is in question), then /implement it." Don't hand a vague failure straight to /implement: it will guess.
+- **Cross-cutting or needs design** (spans features, missing abstraction, the criterion itself is in question): "Re-plan [feature] via /dev-plan (or /product-plan first if the behavior itself is in question), then /implement it." Don't hand a vague failure straight to /implement: it will guess.
 - An open failure never reaches /ship silently: shipping with marked tests on a done feature is a decision /ship makes you take.
 
 Then:
 
-- **Everything passed**: "QA passed. Run /update-docs, then /ship."
+- **Everything passed**: "QA passed. Run /ship."
 - **Failures fixed, none open**: "Fixed [N] failures. Run /qa again to confirm."

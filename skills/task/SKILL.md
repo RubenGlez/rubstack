@@ -20,8 +20,8 @@ Restate the request in one sentence. Then classify:
 Find what's affected: the feature's acceptance file, its roadmap entry, `AGENTS.md`, and the code. If the current behavior looks deliberate, run [/why](../why/SKILL.md) on it before changing it.
 
 **Escalate instead of proceeding** if any of these turn out true — recommend the right skill and stop:
-- It's a meaningful new feature or behavior change that warrants a product conversation → `/evolve`
-- It needs an architectural decision the code and its history don't settle → `/evolve` then `/dev-plan`
+- It's a meaningful new feature or behavior change that warrants a product conversation → `/product-plan` (one change)
+- It needs an architectural decision the code and its history don't settle → `/dev-plan`
 - It spans several features or layers in non-trivial ways → `/dev-plan` for the tests, then `/implement`
 - It has security, auth, data-migration, or external-contract implications → surface the question to the user first
 

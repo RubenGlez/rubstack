@@ -1,9 +1,16 @@
 ---
 name: product-plan
-description: Define the full product vision — audience, positioning, features, roadmap, and UX direction — through a structured interview. Use after ideate, or directly when the idea is already validated and you're ready to spec the product.
+description: Define the product through a structured interview — the whole vision (audience, positioning, features, roadmap, UX) for a new product, or one change (a feature to add, a behavior to modify) for an existing one — and write it to .rubstack/product/. Use after ideate, or when an existing product needs a feature or behavior change bigger than /task.
 ---
 
 # Product Plan
+
+Two scopes, one interview style:
+
+- **Whole product**: no `.rubstack/product/product.md` yet, or the user wants to revisit the vision.
+- **One change**: the product exists and the user wants to add, change or extend something. Too small for this (a bug, a tweak, a micro-feature) → `/task`. A different product → `/ideate`.
+
+Say which scope you're in before Step 2.
 
 ## Step 1: Read the project
 
@@ -13,11 +20,11 @@ Before asking anything, gather all available context:
 - Extract: concept, problem, market landscape, competitor list, viability verdict
 - These questions are already answered — do not re-ask them in the interview
 
-**Existing product docs** — read `.rubstack/product/` for prior decisions to update rather than re-litigate
+**Existing product docs** — read `.rubstack/product/` for prior decisions to update rather than re-litigate. Use the Vocabulary's terms throughout.
 
 **Codebase** — if code already exists:
 - Read README.md for stated goals and audience
-- Scan the feature surface: routes, screens, commands, or API endpoints
+- Scan the feature surface (routes, screens, commands, or API endpoints) and the acceptance tests, which say exactly what each built feature does
 - Check the roadmap or issue tracker if present (`gh issue list`, or `list_issues` via [../_shared/github-access.md](../_shared/github-access.md))
 - Note what's implemented, what's stubbed, and what's conspicuously absent
 
@@ -31,7 +38,9 @@ Interview the user relentlessly — one question at a time. For every question, 
 
 **Be a realist, not a cheerleader.** Surface the truth, not validation: name failure modes, push back on optimistic answers, make vague audiences concrete, call out weak moats.
 
-Work through these dimensions in order; skip any already answered. See [REFERENCE.md](REFERENCE.md) for detailed questions per dimension:
+Work through the dimensions for your scope in order; skip any already answered. [REFERENCE.md](REFERENCE.md) has the detailed questions for each.
+
+**Whole product:**
 
 1. The idea
 2. Target audience
@@ -41,9 +50,13 @@ Work through these dimensions in order; skip any already answered. See [REFERENC
 6. Features
 7. UX and design
 
+**One change:** the change, audience fit, product fit, scope, competitive angle, UX impact, roadmap priority. Name scope creep when you see it, and say so if the change dilutes the product's focus.
+
 ## Step 3: Report
 
-After the interview, produce a report with these sections:
+**One change:** the change in one sentence, why it fits the audience and positioning, scope (in and explicitly out), UX impact, roadmap placement (priority and phase), the built features whose acceptance tests it will change, and open questions for `/dev-plan`.
+
+**Whole product:** a report with these sections:
 - **Audience** — who it's for, who the early adopter is, why they care
 - **Value Proposition** — for whom, the key benefit, the core differentiator, why users switch (synthesize from dimensions 4 and 5)
 - **Market Positioning** — category, differentiation, competitive gap
@@ -59,7 +72,11 @@ After the interview, produce a report with these sections:
 
 Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): private repos keep `.rubstack/` in plaintext, public repos encrypt it with doctier. Skip it if `.rubstack/` is already tracked. If `.rubstack/` exists but is untracked, run `/migrate-docs` first.
 
-### Spawn the doc writer
+### One change
+
+Update only what changed, yourself: `roadmap.md` always (a new entry with its slug, or an edited one, in the file's format), `ux.md` if workflows change, the Vocabulary in `product.md` if terms were defined or sharpened. The acceptance criteria aren't written here: `/dev-plan` turns them into tests. Commit (`docs: plan [change]`) and recommend: "Run /dev-plan to encode the change as acceptance tests."
+
+### Whole product: spawn the doc writer
 
 Spawn a subagent to write all product docs. Pass the full report as context — it cannot read the conversation.
 

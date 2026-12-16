@@ -77,7 +77,7 @@ PY
 }
 
 t_workflow_chain() {
-  for s in ideate product-plan dev-plan prototype implement qa update-docs ship; do
+  for s in ideate product-plan dev-plan prototype implement qa ship; do
     [ -f "$ROOT/skills/$s/SKILL.md" ] || return 1
   done
 }

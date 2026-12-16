@@ -89,7 +89,9 @@ git branch -d <worktree-branch>                    # merged branches only
 
 Keep the branch of a blocked or aborted feature: deleting it needs `git branch -D`, which the block-dangerous-git hook stops, and would strand the work. Name it in the report.
 
-## Step 8: Report
+## Step 8: User docs and report
+
+If the phase changed what a user sees, does or installs, update the README or other user docs in the same PR ([writing.md](../_shared/writing.md)); you write them, not the subagents, so parallel slices can't collide there.
 
 Write the report as the PR body's `## Why` and `## Evidence`, and show it to the user:
 

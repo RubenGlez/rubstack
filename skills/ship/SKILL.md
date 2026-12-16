@@ -12,6 +12,7 @@ Shipping is outward-facing and hard to reverse. Never deploy, push a tag, or pub
 Verify the project is releasable:
 
 - Open issues: acceptance tests still marked as expected failures ([acceptance-tests.md](../_shared/acceptance-tests.md)) on a feature the release includes. If there are any, list them by test name and ask whether to ship anyway. Pending features not in this release are fine.
+- User docs: the README (and any `docs/`) describes what this release ships. If a shipped feature is missing or an old behavior is still described, fix it in a commit before the release commit ([writing.md](../_shared/writing.md)).
 - `git status` — working tree must be clean and on the main (or designated release) branch. Uncommitted changes block the release.
 - If `.doctier.yml` exists: run `doctier check`. A non-zero exit means a misclassified or plaintext-committed doc — this blocks the release.
 - Run the project's static checks and test suite one final time. Any failure blocks the release.

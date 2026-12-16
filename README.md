@@ -17,11 +17,10 @@ Call skills by name (`/implement`); use `/rubstack:implement` only on a name cla
 ```mermaid
 flowchart TD
     ideate["/ideate"] --> productPlan["/product-plan"] --> devPlan["/dev-plan"]
-    evolve["/evolve"] --> devPlan
     devPlan --> prototype["/prototype"]
     devPlan --> implement["/implement"]
     prototype -. optional .-> implement
-    implement --> qa["/qa"] --> updateDocs["/update-docs"] --> ship["/ship"]
+    implement --> qa["/qa"] --> ship["/ship"]
     ship -->|next phase| implement
 ```
 
@@ -29,23 +28,21 @@ Where to start:
 
 - **New product:** `/ideate`.
 - **Code but no docs:** `/product-plan` (it reads the codebase first). Scattered docs: `/migrate-docs` first.
-- **New feature on a shipped product:** `/evolve`, then `/dev-plan`.
-- **Bug fix, tweak, small feature:** `/task`. It escalates to `/evolve` if the change is bigger than it looked.
+- **New feature on a shipped product:** `/product-plan` for that one change, then `/dev-plan`.
+- **Bug fix, tweak, small feature:** `/task`. It escalates to `/product-plan` if the change is bigger than it looked.
 - **Not sure:** start a session; the status box at the top names the next skill.
 
 | Skill | What it does | Writes |
 |---|---|---|
 | `/ideate` | Researches the market and decides whether to pursue the idea | `product/idea.md` |
-| `/product-plan` | Interviews you on audience, positioning, features, roadmap and UX | `product/*.md` |
-| `/evolve` | Product interview for a change to a shipped product | updates `product/*.md` |
+| `/product-plan` | Interviews you on the whole product (audience, positioning, features, roadmap, UX) or on one change to it | `product/*.md` |
 | `/dev-plan` | Interviews you on architecture and stack, then encodes it: stack and gates, domain types, pending acceptance tests | code, tests |
 | `/prototype` | Optional: throwaway code to answer one design question | a check and a commit with the finding |
 | `/implement` | Implements the current phase as parallel vertical slices, each making its acceptance tests pass | code |
 | `/qa` | Runs the suite, drives the real app, fixes simple failures and turns the rest into marked tests | tests, PR evidence |
-| `/update-docs` | Syncs README, CHANGELOG and the roadmap; cuts AGENTS.md to what no check can say | public docs, roadmap |
 | `/ship` | Pre-flight, version and tag, changelog, deploy, live check | release, roadmap |
 
-`product/` paths are under `.rubstack/`. `/implement → /qa → /update-docs` repeats per roadmap phase; `/ship` closes a phase.
+`product/` paths are under `.rubstack/`. `/implement → /qa` repeats per roadmap phase; `/ship` closes a phase.
 
 ### Other skills
 
@@ -54,6 +51,7 @@ Where to start:
 | `/task` | One small change as a verified slice, with its tests changed alongside; playbooks for bugs, refactors and perf |
 | `/interrogate` | Adversaries try to break a change; only findings proven by a run count |
 | `/why` | Answers why the code is the way it is from commits, PRs and checks |
+| `/no-prose` | Turns enforceable lines in AGENTS.md and rules files into checks and deletes the rest that restates code |
 | `/migrate-docs` | Moves product docs into `.rubstack/product/` and dissolves engineering docs into tests, checks and commits; fleet mode for many repos |
 | `/handoff` | Writes a handoff document so the next session can continue |
 | `/zoom-out` | Maps the modules and callers in an unfamiliar area |
