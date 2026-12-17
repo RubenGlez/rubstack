@@ -549,6 +549,18 @@ t_diff_moved_from_flow_and_pgtap_ok() {
     && ! grep -q '^WEAKENED' <<<"$out")
 }
 
+# Brackets inside strings and comments don't stretch a moved test's block.
+t_diff_moved_block_ignores_quoted_brackets() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test.failing('given a', () => {\n  pending('open the (menu'); // see [docs\n});\nconst seeded = seed();\ntest('given b', () => {\n  expect(b(seeded)).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given b', () => {\n  expect(b(seeded)).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-a.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q '^MOVED .*given a' <<<"$out" && grep -q 'removed or changed: const seeded' <<<"$out")
+}
+
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
@@ -568,6 +580,7 @@ check "acceptance-diff reports a moved Deno.test({...})"        t_diff_moved_den
 check "acceptance-diff still compares setup next to a moved one-line test" t_diff_moved_one_line_stub_keeps_setup
 check "acceptance-diff ignores a criterion name that is only asserted" t_diff_move_needs_named_field
 check "acceptance-diff reports criteria moved out of Maestro and pgTAP" t_diff_moved_from_flow_and_pgtap_ok
+check "acceptance-diff ignores brackets in strings when bounding a test" t_diff_moved_block_ignores_quoted_brackets
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

@@ -179,6 +179,8 @@ def test_starts(lines):
     return starts
 
 opener, closer = re.compile(r"[({\[]"), re.compile(r"[)}\]]")
+# String literals and comments, whose brackets are text, not code.
+quoted = re.compile(r"""(['"`])(?:\\.|(?!\1).)*\1|//.*|#.*|/\*.*?\*/""")
 def block(lines, i):
     """Line numbers of the test that starts at line i: until its brackets
     close, or its indented body ends, and never past the next test."""
@@ -194,8 +196,9 @@ def block(lines, i):
         span.append(j)
         if by_indent:
             continue
-        depth += len(opener.findall(l)) - len(closer.findall(l))
-        opened = opened or bool(opener.search(l))
+        code = quoted.sub("", l)
+        depth += len(opener.findall(code)) - len(closer.findall(code))
+        opened = opened or bool(opener.search(code))
         if opened and depth <= 0:
             break
     while span and i > 0 and lines[i - 1].lstrip().startswith(("@", "#[")):
