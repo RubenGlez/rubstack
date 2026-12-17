@@ -12,7 +12,7 @@ acceptance_files() {
 }
 
 # Feature slug for an acceptance file: tests/acceptance/test_csv_export.py,
-# e2e/acceptance/csv-export.spec.ts and .maestro/acceptance/csv-export.yaml
+# e2e/acceptance/csv-export.spec.ts and .maestro/acceptance/csv-export.empty-table.yaml
 # all give csv-export. One feature may have a file in several runners.
 acceptance_slug() {
   local b
