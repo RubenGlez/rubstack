@@ -504,7 +504,7 @@ t_diff_moved_name_prefix_flagged() {
 t_diff_moved_deno_object_ok() {
   local d; d=$(tmpdir)
   (cd "$d" && git init -q && mkdir -p supabase/functions/acceptance .maestro/acceptance \
-    && printf "Deno.test({\n  name: 'given d',\n  ignore: true,\n  fn() { assert(d()) },\n});\n" > supabase/functions/acceptance/u_test.ts \
+    && printf "Deno.test({\n  name: 'given d',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/u_test.ts \
     && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
     && rm supabase/functions/acceptance/u_test.ts \
     && printf "appId: x\nname: given d\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/u.given-d.yaml \
@@ -561,6 +561,35 @@ t_diff_moved_block_ignores_quoted_brackets() {
     && grep -q '^MOVED .*given a' <<<"$out" && grep -q 'removed or changed: const seeded' <<<"$out")
 }
 
+# Anything in a moved test that isn't plainly a stub keeps its lines compared.
+t_diff_moved_multiline_literal_keeps_setup() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test.failing('given a', () => {\n  pending(\`open the\n  (menu\`);\n});\nconst seeded = seed();\ntest('given b', () => {\n  expect(b(seeded)).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given b', () => {\n  expect(b(seeded)).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-a.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) && grep -q 'removed or changed: const seeded' <<<"$out")
+}
+t_diff_move_ignores_plain_name_property() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance \
+    && printf "test.failing('given a', () => {\n  pending('device');\n});\ntest('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "const fixture = { name: 'given a' };\ntest('given y', () => {\n  expect(f(fixture)).toBe(1);\n});\n" > tests/acceptance/y.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) && ! grep -q '^MOVED' <<<"$out")
+}
+t_diff_moved_sql_keeps_neighbour_on_line() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p supabase/tests/acceptance supabase/functions/acceptance \
+    && printf "SELECT todo_start('pending'); SELECT ok(false, 'given s'); SELECT todo_end(); SELECT ok(true, 'given k');\n" > supabase/tests/acceptance/s.test.sql \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "SELECT ok(false, 'given k');\n" > supabase/tests/acceptance/s.test.sql \
+    && printf "Deno.test({\n  name: 'given s',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/s_test.ts \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) && grep -q '^WEAKENED .*s.test.sql' <<<"$out")
+}
+
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
@@ -581,6 +610,9 @@ check "acceptance-diff still compares setup next to a moved one-line test" t_dif
 check "acceptance-diff ignores a criterion name that is only asserted" t_diff_move_needs_named_field
 check "acceptance-diff reports criteria moved out of Maestro and pgTAP" t_diff_moved_from_flow_and_pgtap_ok
 check "acceptance-diff ignores brackets in strings when bounding a test" t_diff_moved_block_ignores_quoted_brackets
+check "acceptance-diff compares a moved test that is not a plain stub" t_diff_moved_multiline_literal_keeps_setup
+check "acceptance-diff takes destinations only from declared tests" t_diff_move_ignores_plain_name_property
+check "acceptance-diff compares other SQL statements on a moved line" t_diff_moved_sql_keeps_neighbour_on_line
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

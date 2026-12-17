@@ -144,7 +144,7 @@ def criteria(text, file):
             statement += t
         return found
     lines = text.splitlines()
-    return {flat(n) for _, n in test_starts(lines)} | {flat(m.group(2)) for l in lines for m in [prop_name.search(l)] if m}
+    return {flat(n) for _, n in test_starts(lines)}
 
 def elsewhere(name):
     """The other acceptance file that holds exactly this criterion, if any."""
@@ -234,17 +234,33 @@ def sql_statements(lines):
         out.append((span, text))
     return out
 
+# A line of a pending stub: nothing that checks anything. Closing brackets, a
+# call whose arguments are only strings (pending('...'), test.fail()), and a
+# Deno test's options with an empty fn.
+stub_line = re.compile(r"""^\s*(?:[)}\];,]*|[\w.]+\(\s*(?:(['"`])(?:\\.|(?!\1).)*\1\s*,?\s*)*\)\s*[;,]?"""
+                       r"""|\w+\s*:\s*(?:(['"`])(?:\\.|(?!\2).)*\2|true|false|\[[^\]]*\])\s*,?"""
+                       r"""|(?:async\s+)?fn(?:\s*:\s*(?:async\s*)?\(\s*\)\s*=>|\s*\(\s*\))\s*\{\s*\}\s*,?)\s*$""")
+
+def stub_only(lines, span, header):
+    """Whether every line of a test's block, its first line aside, is a stub's."""
+    return all(stub_line.match(re.sub(r"//.*|/\*.*?\*/", "", lines[j]))
+               for j in span if j != header and not lines[j].lstrip().startswith(("@", "#[")))
+
 def sources(lines, file):
-    """(line numbers, criterion, pending) of every criterion a file declares:
-    a test and its block, a Maestro flow (the whole file), a pgTAP assertion
-    (pending inside a TODO block)."""
+    """(line numbers, criterion, pending, plain) of every criterion a file
+    declares: a test and its block, a Maestro flow (the whole file), a pgTAP
+    assertion (pending inside a TODO block). Plain means its lines hold that
+    criterion alone, so they can leave with it: a test that is only a stub,
+    an assertion that shares no line with another statement."""
     if file.endswith((".yaml", ".yml")):
         text = "\n".join(lines)
         m = yaml_name.search(text)
-        return [(list(range(len(lines))), m.group(1).strip("'\""), bool(pending.search(text)))] if m else []
+        return [(list(range(len(lines))), m.group(1).strip("'\""), bool(pending.search(text)), True)] if m else []
     if file.endswith(".sql"):
+        statements = sql_statements(lines)
+        uses = Counter(j for span, _ in statements for j in span)
         found, todo = [], False
-        for span, text in sql_statements(lines):
+        for span, text in statements:
             if todo_start.search(text):
                 todo = True
             elif todo_end.search(text):
@@ -252,21 +268,29 @@ def sources(lines, file):
             elif sql_assertion.search(text):
                 args = re.findall(r"'((?:''|[^'])*)'", text)
                 if args:
-                    found.append((span, args[-1], todo))
+                    found.append((span, args[-1], todo, all(uses[j] == 1 for j in span)))
         return found
-    return [(block(lines, i), t, bool(old_m[t] if lines is old_l else new_m[t])) for i, t in test_starts(lines)]
+    marks = old_m if lines is old_l else new_m
+    out = []
+    for i, t in test_starts(lines):
+        span = block(lines, i)
+        out.append((span, t, bool(marks[t]), stub_only(lines, span, i)))
+    return out
 
 still_here = criteria(new, path)
-moved, moved_lines = {}, set()
-for span, t, is_pending in sources(old_l, path):
+moved, moved_lines, all_plain = {}, set(), True
+for span, t, is_pending, plain in sources(old_l, path):
     if not is_pending or flat(t) in still_here:
         continue
     dest = elsewhere(t)
     if dest:
         moved[t] = dest
-        moved_lines.update(span)
+        if plain:
+            moved_lines.update(span)
+        else:
+            all_plain = False
 
-if moved and not sources(new_l, path) and all(t in moved for _, t, _ in sources(old_l, path)):
+if moved and all_plain and not sources(new_l, path) and all(t in moved for _, t, _, _ in sources(old_l, path)):
     print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
     sys.exit(0)
 for t, dest in sorted(moved.items()):

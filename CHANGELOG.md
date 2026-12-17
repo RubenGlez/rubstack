@@ -2,7 +2,7 @@
 
 ## 0.3.1 — 2026-12-17
 
-- `acceptance-diff.sh` reports a pending test that moved to the runner that can check it as MOVED, not WEAKENED, when its criterion's name is in another acceptance file. A file whose criteria all moved is MOVED too, whatever the runner it leaves (a test, a Maestro flow, a pgTAP assertion). Only a declared name counts: a test's name, a `name:`, or a pgTAP description. A criterion that vanished, or is covered under another name, still shows as WEAKENED, and pgTAP's `plan(n)` count is no longer compared.
+- `acceptance-diff.sh` reports a pending test that moved to the runner that can check it as MOVED, not WEAKENED, when its criterion's name is in another acceptance file. A file whose criteria all moved is MOVED too, whatever the runner it leaves (a test, a Maestro flow, a pgTAP assertion). Only a declared name counts: a test's name, a Deno or Maestro `name:`, or a pgTAP description. Its lines leave the comparison only when they are plainly a stub (no check in them) or a pgTAP assertion alone on its lines; anything else stays compared, so an unclear case errs toward WEAKENED. A criterion that vanished, or is covered under another name, still shows as WEAKENED, and pgTAP's `plan(n)` count is no longer compared.
 - Test names with an escaped quote (`'the account\'s limit'`) are read whole, so a marker on them is tracked to the right test.
 - A Maestro flow holds one test, so a feature takes one flow per criterion: `.maestro/acceptance/<slug>.<criterion>.yaml` ([acceptance-tests.md](skills/_shared/acceptance-tests.md)).
 
