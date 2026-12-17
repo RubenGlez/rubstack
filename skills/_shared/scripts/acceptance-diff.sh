@@ -118,16 +118,31 @@ def flat(text):
     whitespace collapsed."""
     return " ".join(text.replace("''", "'").replace("\\'", "'").replace('\\"', '"').split())
 
-literal = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
-sql_literal = re.compile(r"'((?:''|[^'])*)'")
+sql_assertion = re.compile(r"^\s*select\s+\w+\s*\(", re.I)
 yaml_name = re.compile(r"^\s*name:\s*(.+?)\s*$", re.M)
-def criteria(text):
-    """Every whole string a criterion name can be in a file: quoted literals
-    (test names, Deno names, pgTAP descriptions) and a Maestro flow's name."""
-    found = {flat(m.group(2)) for m in literal.finditer(text)}
-    found |= {flat(m.group(1)) for m in sql_literal.finditer(text)}
-    found |= {flat(m.group(1).strip("'\"")) for m in yaml_name.finditer(text)}
-    return found
+def criteria(text, file):
+    """The criterion names a file declares, and nothing else it merely
+    mentions: a test's name, a Deno test's name:, a Maestro flow's name:, or
+    a pgTAP assertion's description (its last string argument)."""
+    if file.endswith((".yaml", ".yml")):
+        return {flat(m.group(1).strip("'\"")) for m in yaml_name.finditer(text)}
+    if file.endswith(".sql"):
+        found, statement, args = set(), "", []
+        for tok in re.finditer(r"'(?:''|[^'])*'|--[^\n]*|;|[^';-]+|-", text):
+            t = tok.group(0)
+            if t.startswith("--"):
+                continue
+            if t == ";":
+                if args and sql_assertion.search(statement):
+                    found.add(flat(args[-1]))
+                statement, args = "", []
+                continue
+            if t.startswith("'"):
+                args.append(t[1:-1])
+            statement += t
+        return found
+    lines = text.splitlines()
+    return {flat(n) for _, n in test_starts(lines)} | {flat(m.group(2)) for l in lines for m in [prop_name.search(l)] if m}
 
 def elsewhere(name):
     """The other acceptance file that holds exactly this criterion, if any."""
@@ -136,7 +151,7 @@ def elsewhere(name):
         if f == path:
             continue
         try:
-            if want in criteria(open(f, encoding="utf-8", errors="replace").read()):
+            if want in criteria(open(f, encoding="utf-8", errors="replace").read(), f):
                 return f
         except OSError:
             pass
@@ -167,15 +182,18 @@ def block(lines, i):
     close, or its indented body ends, and never past the next test."""
     span, depth, opened = [], 0, False
     indent = len(lines[i]) - len(lines[i].lstrip())
+    by_indent = lines[i].rstrip().endswith(":")
     for j in range(i, len(lines)):
         l = lines[j]
         if j > i and (testdef.search(l) or deno_test.search(l)):
             break
-        if j > i and lines[i].rstrip().endswith(":") and l.strip() and len(l) - len(l.lstrip()) <= indent:
+        if j > i and by_indent and l.strip() and len(l) - len(l.lstrip()) <= indent:
             break
         span.append(j)
+        if by_indent:
+            continue
         depth += len(opener.findall(l)) - len(closer.findall(l))
-        opened = opened or depth > 0
+        opened = opened or bool(opener.search(l))
         if opened and depth <= 0:
             break
     while span and i > 0 and lines[i - 1].lstrip().startswith(("@", "#[")):
@@ -189,7 +207,7 @@ old_m, new_m = marked(old_l), marked(new_l)
 # A pending test that left this file and whose criterion is now in another
 # acceptance file moved to the runner that can check it. Its lines are not a
 # weakening; a marked test that vanished from every file still is.
-still_here = criteria(new)
+still_here = criteria(new, path)
 moved, moved_lines = {}, set()
 for i, t in test_starts(old_l):
     if not old_m[t] or flat(t) in still_here:
