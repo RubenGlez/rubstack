@@ -319,13 +319,50 @@ def header_plain(line, is_py=False):
     return False
 
 def stub_only(lines, span, header, file):
-    """Whether every line of a test's block, decorators and header wrapper aside,
-    is a stub's."""
+    """Whether every line of a test's block, pending markers and header wrapper
+    aside, is a stub's."""
     is_py = file.endswith(".py")
     if not header_plain(lines[header], is_py):
         return False
-    return all(stub_line.match(strip_comments(lines[j], is_py))
-               for j in span if j != header and not lines[j].lstrip().startswith(("@", "#[")))
+    for j in span:
+        if j == header:
+            continue
+        s = strip_comments(lines[j], is_py)
+        if lines[j].lstrip().startswith(("@", "#[")):
+            if norm(s):
+                return False
+            continue
+        if not stub_line.match(s):
+            return False
+    return True
+
+pending_import = re.compile(
+    rf"^(?:import\s+(?:\{{\s*pending\s*\}}|pending)\s+from\s+{str_lit}\s*;?"
+    r"|import\s+pytest|from\s+pytest\s+import\s+(?:xfail|mark))$"
+)
+group_opener = re.compile(
+    rf"^(?:describe|context|suite)(?:\.\w+)*\s*\(\s*{str_lit}\s*,\s*"
+    r"(?:(?:async\s+)?\(\s*\)\s*=>|(?:async\s+)?function\s*\(\s*\))\s*\{\s*$"
+)
+group_closer = re.compile(r"^\}\s*\)\s*;?$")
+
+def uncovered_lines(lines, skip):
+    """Non-boilerplate lines outside moved test blocks in a deleted file."""
+    uncovered, wrappers = [], 0
+    for i, l in enumerate(lines):
+        if i in skip:
+            continue
+        n = norm(l)
+        if not n or comment.match(n) or plan.match(n) or pending_import.match(n):
+            continue
+        if group_opener.match(n):
+            wrappers += 1
+            continue
+        if wrappers > 0 and group_closer.match(n):
+            wrappers -= 1
+            continue
+        uncovered.append(n)
+    return uncovered
 
 old_m, new_m = marked(old_l, path), marked(new_l, path)
 
@@ -373,12 +410,15 @@ for span, t, is_pending, plain in sources(old_l, path):
         else:
             all_plain = False
 
-if moved and all_plain and not sources(new_l, path) and all(t in moved for _, t, _, _ in sources(old_l, path)):
-    print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
-    sys.exit(0)
+if status == "D" and moved and all_plain and all(t in moved for _, t, _, _ in sources(old_l, path)):
+    if not uncovered_lines(old_l, moved_lines):
+        print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
+        sys.exit(0)
 for t, dest in sorted(moved.items()):
     print(f"MOVED     {path}: {flat(t)} -> {dest}")
 if status == "D":
+    for u in uncovered_lines(old_l, moved_lines):
+        print(f"WEAKENED  {path}: removed or changed: {u}")
     print(f"WEAKENED  {path}: file deleted")
     sys.exit(0)
 

@@ -620,6 +620,27 @@ t_diff_moved_pgtap_partial_todo_ok() {
     && git add -A && out=$(bash "$DIFF" HEAD) \
     && grep -q '^MOVED .*s.test.sql: given s1' <<<"$out" && ! grep -qE '^(WEAKENED|DONE)' <<<"$out")
 }
+t_diff_moved_deleted_file_with_before_each_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "describe('Y', () => {\n  beforeEach(() => seed());\n  test.failing('given p', () => {\n    pending('device');\n  });\n});\n" > tests/acceptance/y.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm tests/acceptance/y.test.ts \
+    && printf "appId: x\nname: given p\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/y.given-p.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q 'removed or changed: beforeEach(() => seed());' <<<"$out" \
+    && grep -q '^WEAKENED .*y.test.ts: file deleted' <<<"$out")
+}
+t_diff_moved_semantic_decorator_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "import pytest\n\n@pytest.mark.parametrize('x', [1, 2])\n@pytest.mark.xfail(strict=True)\ndef test_a(x):\n    pass\n\n@pytest.mark.xfail(strict=True)\ndef test_b():\n    pass\n" > tests/acceptance/test_x.py \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "import pytest\n\n@pytest.mark.xfail(strict=True)\ndef test_b():\n    pass\n" > tests/acceptance/test_x.py \
+    && printf "appId: x\nname: test_a\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.test-a.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q "removed or changed: @pytest.mark.parametrize('x', \[1, 2\])" <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -647,6 +668,8 @@ check "acceptance-diff compares other SQL statements on a moved line" t_diff_mov
 check "acceptance-diff flags a moved one-line test with an inline check" t_diff_moved_inline_body_flagged
 check "acceptance-diff compares unrecognized string-argument calls" t_diff_moved_string_call_flagged
 check "acceptance-diff keeps remaining TODO markers when one pgTAP criterion moves" t_diff_moved_pgtap_partial_todo_ok
+check "acceptance-diff flags shared setup in a deleted all-moved file" t_diff_moved_deleted_file_with_before_each_flagged
+check "acceptance-diff compares semantic decorators on a moved stub" t_diff_moved_semantic_decorator_flagged
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 
