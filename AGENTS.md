@@ -6,7 +6,7 @@ A Claude Code plugin, distributed through a git marketplace (this repo) and inst
 
 **Code is the documentation.** Skills never write engineering docs: a feature's spec is its acceptance tests (`skills/_shared/acceptance-tests.md`), a constraint is a check, and a decision's reason is the body of the commit that made it (`skills/_shared/git-workflow.md`). `.rubstack/product/` holds product intent only, and `skills/_shared/doc-store.md` owns it. This repo follows the same rule: before adding a line here, add a check to `tests/smoke.sh` instead if one can say it.
 
-**Verification contract.** An `/implement` slice is done when the static checks pass and its acceptance tests pass with their marker removed; subagents run those tests but never boot the app. `/qa` drives the real app the way a user does.
+**Verification contract.** An `/implement` slice is done when the static checks pass and its acceptance tests pass with their marker removed; subagents run those tests but never boot the app. `/qa` drives the real app the way a user does, and is the only one that removes the marker from an end-to-end flow, after it passes there.
 
 ## Release
 

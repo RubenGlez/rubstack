@@ -46,13 +46,16 @@ if [ -d "$DOCS" ] && [ ! -f "$DOCS/product/product.md" ]; then
 fi
 
 # Features: done and pending from the tests, unplanned from the roadmap
+# A feature may have a file per runner; it is pending while any of them is marked.
 pending=0; total=0; slugs=""
 if [ -n "$acceptance" ]; then
-  while IFS= read -r f; do
-    total=$((total + 1))
-    slugs="$slugs $(acceptance_slug "$f")"
-    [ -f "$f" ] && grep -qE "$PENDING_RE" "$f" 2>/dev/null && pending=$((pending + 1))
-  done <<< "$acceptance"
+  counts=$(while IFS= read -r f; do
+    m=0; [ -f "$f" ] && grep -qE "$PENDING_RE" "$f" 2>/dev/null && m=1
+    echo "$(acceptance_slug "$f") $m"
+  done <<< "$acceptance" | awk '{ if (!($1 in s) || $2 > s[$1]) s[$1] = $2 }
+    END { t = 0; p = 0; for (k in s) { t++; p += s[k]; printf "%s ", k }; print "|" t "|" p }')
+  slugs=${counts%%|*}
+  total=$(cut -d'|' -f2 <<<"$counts"); pending=$(cut -d'|' -f3 <<<"$counts")
 fi
 unplanned=0
 if [ -f "$ROADMAP" ] && ! head -c 40 "$ROADMAP" | grep -q 'AGE ENCRYPTED'; then

@@ -47,7 +47,8 @@ testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|
 # A marker is a modifier on a test, not part of it: strip it before comparing,
 # so removing one is not a removed line and deleting a marked test is.
 modifier = re.compile(r"\.(?:fails?|failing|skip)\s*\(")
-standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)")
+standalone = re.compile(r"@pytest\.mark\.xfail(?:\([^)]*\))?|(?:pytest\.)?xfail\([^)]*\)|#\[ignore[^\]]*\]|t\.Skip\([^)]*\)"
+                        r"|(?:SELECT\s+)?todo_(?:start|end)\([^)]*\)\s*;?|ignore:\s*true\s*,?|tags:\s*\[\s*pending\s*\]")
 # Playwright's in-body form, test.fail() or test.skip(cond, 'why'): a statement
 # whose first argument is not a test name.
 inline = re.compile(r"""^\s*(?:test|it)(?:\.\w+)*\.(?:fails?|skip)\s*\(\s*(?!['"`])""")
@@ -59,6 +60,34 @@ def norm(l):
 def name(m):
     return next(g for g in m.groups()[1:] if g)
 
+todo_start = re.compile(r"todo_start\s*\(")
+todo_end = re.compile(r"todo_end\s*\(")
+deno_test = re.compile(r"\bDeno\.test\s*\(")
+prop_name = re.compile(r"""\bname\s*:\s*(['"`])(.+?)\1""")
+
+def owner(lines, i):
+    """Runners whose marker names no test: a pgTAP TODO block covers the
+    assertions up to todo_end, a Deno.test({...}) option belongs to its name."""
+    if todo_start.search(lines[i]):
+        covered = []
+        for x in lines[i + 1:]:
+            if todo_end.search(x):
+                break
+            n = norm(x)
+            if n and not comment.match(n):
+                covered.append(n)
+        return "TODO block: " + " | ".join(covered)
+    start = next((j for j in range(i, -1, -1) if deno_test.search(lines[j])), None)
+    if start is None or testdef.search(lines[start]):
+        return None
+    for j in range(start, len(lines)):
+        if j > start and deno_test.search(lines[j]):
+            break
+        m = prop_name.search(lines[j])
+        if m:
+            return m.group(2)
+    return None
+
 def marked(lines):
     """The tests each marker applies to: the test on its line or the next one
     for a decorator, the enclosing test for a call inside a body."""
@@ -66,10 +95,14 @@ def marked(lines):
     for i, l in enumerate(lines):
         if not pending.search(l):
             continue
+        own = owner(lines, i)
+        if own:
+            ids[own] += 1
+            continue
         body_call = not testdef.search(l) and not l.lstrip().startswith(("@", "#["))
         span = range(i, -1, -1) if body_call else range(i, min(i + 6, len(lines)))
         m = next((testdef.search(lines[j]) for j in span if testdef.search(lines[j])), None)
-        ids[name(m) if m else norm(l)] += 1
+        ids[name(m) if m else (norm(l) or l.strip())] += 1
     return ids
 
 old_l, new_l = old.splitlines(), new.splitlines()

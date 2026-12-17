@@ -37,8 +37,10 @@ Implement the feature as a vertical slice:
 
 Done means, in this order:
 1. The static checks pass (typecheck, build, lint).
-2. Every test in your acceptance file passes with its expected-failure marker
-   removed. Removing the marker is the only change you may make to that file:
+2. Every test in your acceptance files that runs here (the test runner, the
+   server's runner) passes with its pending marker removed. An end-to-end flow
+   that needs a simulator or a browser keeps its marker: /qa removes it after it
+   passes on the real app. Removing the marker is the only change you may make:
    never edit, loosen, skip or delete an assertion or a test. If a test looks
    wrong, stop and report it as blocked with the test name and why.
 3. The unit and integration tests near the code you touched still pass.
