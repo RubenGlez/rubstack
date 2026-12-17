@@ -534,6 +534,21 @@ t_diff_move_needs_named_field() {
     && grep -q '^WEAKENED .*x.test.ts' <<<"$out" && ! grep -q '^MOVED' <<<"$out")
 }
 
+# Criteria move out of Maestro flows and pgTAP TODO blocks too.
+t_diff_moved_from_flow_and_pgtap_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p .maestro/acceptance supabase/tests/acceptance supabase/functions/acceptance \
+    && printf "appId: x\nname: given f\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/f.given-f.yaml \
+    && printf "SELECT plan(2);\nSELECT ok(true, 'given kept');\nSELECT todo_start('pending');\nSELECT ok(false, 'given s');\nSELECT todo_end();\n" > supabase/tests/acceptance/s.test.sql \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm .maestro/acceptance/f.given-f.yaml \
+    && printf "SELECT plan(1);\nSELECT ok(true, 'given kept');\n" > supabase/tests/acceptance/s.test.sql \
+    && printf "Deno.test({\n  name: 'given s',\n  ignore: true,\n  fn() {},\n});\nDeno.test({\n  name: 'given f',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/s_test.ts \
+    && git add -A && out=$(bash "$DIFF" HEAD) \
+    && grep -q '^MOVED .*f.given-f.yaml' <<<"$out" && grep -q "^MOVED .*s.test.sql: given s" <<<"$out" \
+    && ! grep -q '^WEAKENED' <<<"$out")
+}
+
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
@@ -552,6 +567,7 @@ check "acceptance-diff needs the exact criterion name to call it moved" t_diff_m
 check "acceptance-diff reports a moved Deno.test({...})"        t_diff_moved_deno_object_ok
 check "acceptance-diff still compares setup next to a moved one-line test" t_diff_moved_one_line_stub_keeps_setup
 check "acceptance-diff ignores a criterion name that is only asserted" t_diff_move_needs_named_field
+check "acceptance-diff reports criteria moved out of Maestro and pgTAP" t_diff_moved_from_flow_and_pgtap_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

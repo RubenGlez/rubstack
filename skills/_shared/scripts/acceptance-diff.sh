@@ -51,6 +51,8 @@ pending = re.compile(os.environ["PENDING_RE"])
 # Every line of an acceptance test is the spec: setup, actions and assertions
 # alike. Only blank lines, comments and markers may go.
 comment = re.compile(r"^(//|#|/\*|\*|--)")
+# pgTAP's plan(n) only counts the assertions, which are compared one by one.
+plan = re.compile(r"^select\s+plan\s*\(\s*\d+\s*\)\s*;?$", re.I)
 testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])((?:\\.|(?!\1).)+)\1|def (test_\w+)|fn (\w+)|func (Test\w+)""")
 # A marker is a modifier on a test, not part of it: strip it before comparing,
 # so removing one is not a removed line and deleting a marked test is.
@@ -207,17 +209,61 @@ old_m, new_m = marked(old_l), marked(new_l)
 # A pending test that left this file and whose criterion is now in another
 # acceptance file moved to the runner that can check it. Its lines are not a
 # weakening; a marked test that vanished from every file still is.
+def sql_statements(lines):
+    """(line numbers, text) of each SQL statement, split on ';' outside quotes."""
+    out, span, text, quoted = [], [], "", False
+    for i, l in enumerate(lines):
+        span.append(i)
+        j = 0
+        while j < len(l):
+            c = l[j]
+            if not quoted and l.startswith("--", j):
+                break
+            text += c
+            if c == "'":
+                quoted = not quoted
+            elif c == ";" and not quoted:
+                out.append((span, text))
+                span, text = ([i] if l[j + 1:].strip() else []), ""
+            j += 1
+        text += "\n"
+    if text.strip():
+        out.append((span, text))
+    return out
+
+def sources(lines, file):
+    """(line numbers, criterion, pending) of every criterion a file declares:
+    a test and its block, a Maestro flow (the whole file), a pgTAP assertion
+    (pending inside a TODO block)."""
+    if file.endswith((".yaml", ".yml")):
+        text = "\n".join(lines)
+        m = yaml_name.search(text)
+        return [(list(range(len(lines))), m.group(1).strip("'\""), bool(pending.search(text)))] if m else []
+    if file.endswith(".sql"):
+        found, todo = [], False
+        for span, text in sql_statements(lines):
+            if todo_start.search(text):
+                todo = True
+            elif todo_end.search(text):
+                todo = False
+            elif sql_assertion.search(text):
+                args = re.findall(r"'((?:''|[^'])*)'", text)
+                if args:
+                    found.append((span, args[-1], todo))
+        return found
+    return [(block(lines, i), t, bool(old_m[t] if lines is old_l else new_m[t])) for i, t in test_starts(lines)]
+
 still_here = criteria(new, path)
 moved, moved_lines = {}, set()
-for i, t in test_starts(old_l):
-    if not old_m[t] or flat(t) in still_here:
+for span, t, is_pending in sources(old_l, path):
+    if not is_pending or flat(t) in still_here:
         continue
     dest = elsewhere(t)
     if dest:
         moved[t] = dest
-        moved_lines.update(block(old_l, i))
+        moved_lines.update(span)
 
-if moved and not test_starts(new_l) and all(t in moved for _, t in test_starts(old_l)):
+if moved and not sources(new_l, path) and all(t in moved for _, t, _ in sources(old_l, path)):
     print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
     sys.exit(0)
 for t, dest in sorted(moved.items()):
@@ -233,7 +279,7 @@ for i, l in enumerate(old_l):
     n = norm(l)
     if kept[n]:
         kept[n] -= 1
-    elif n and not comment.match(n):
+    elif n and not comment.match(n) and not plan.match(n):
         print(f"WEAKENED  {path}: removed or changed: {n}")
 left_m = old_m - Counter(moved.keys())
 if left_m and not new_m:
