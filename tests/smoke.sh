@@ -641,6 +641,16 @@ t_diff_moved_semantic_decorator_flagged() {
     && git add -A && ! out=$(bash "$DIFF" HEAD) \
     && grep -q "removed or changed: @pytest.mark.parametrize('x', \[1, 2\])" <<<"$out")
 }
+t_diff_move_ignores_commented_destination() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/functions/acceptance \
+    && printf "test.failing('given a', () => {\n  pending('device');\n});\n" > tests/acceptance/x.test.ts \
+    && printf "// test('given a', () => {});\n/*\nDeno.test({\n  name: 'given a',\n  fn() {},\n});\n*/\n" > supabase/functions/acceptance/y_test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm tests/acceptance/x.test.ts \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q '^WEAKENED .*x.test.ts: file deleted' <<<"$out" && ! grep -q '^MOVED' <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -670,6 +680,7 @@ check "acceptance-diff compares unrecognized string-argument calls" t_diff_moved
 check "acceptance-diff keeps remaining TODO markers when one pgTAP criterion moves" t_diff_moved_pgtap_partial_todo_ok
 check "acceptance-diff flags shared setup in a deleted all-moved file" t_diff_moved_deleted_file_with_before_each_flagged
 check "acceptance-diff compares semantic decorators on a moved stub" t_diff_moved_semantic_decorator_flagged
+check "acceptance-diff ignores commented-out declarations as destinations" t_diff_move_ignores_commented_destination
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

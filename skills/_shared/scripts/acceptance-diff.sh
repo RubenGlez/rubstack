@@ -108,9 +108,9 @@ def criteria(text, file):
         return {flat(m.group(1).strip("'\"")) for m in yaml_name.finditer(text)}
     if file.endswith(".sql"):
         found, statement, args = set(), "", []
-        for tok in re.finditer(r"'(?:''|[^'])*'|--[^\n]*|;|[^';-]+|-", text):
+        for tok in re.finditer(r"'(?:''|[^'])*'|--[^\n]*|/\*[\s\S]*?\*/|;|[^';/-]+|-|/", text):
             t = tok.group(0)
-            if t.startswith("--"):
+            if t.startswith(("--", "/*")):
                 continue
             if t == ";":
                 if args and sql_assertion.search(statement):
@@ -122,7 +122,7 @@ def criteria(text, file):
             statement += t
         return found
     lines = text.splitlines()
-    return {flat(n) for _, n in test_starts(lines)}
+    return {flat(n) for _, n in test_starts(lines, file.endswith(".py"))}
 
 def elsewhere(name):
     """The other acceptance file that holds exactly this criterion, if any."""
@@ -137,20 +137,62 @@ def elsewhere(name):
             pass
     return None
 
+def code_lines(lines, is_py=False):
+    """Lines with comments stripped outside string literals, preserving indices."""
+    out, in_block = [], False
+    for l in lines:
+        res, j, n = [], 0, len(l)
+        while j < n:
+            if in_block:
+                end = l.find("*/", j)
+                if end == -1:
+                    j = n
+                else:
+                    in_block = False
+                    j = end + 2
+                continue
+            c = l[j]
+            if c in ("'", '"', "`"):
+                k = j + 1
+                while k < n:
+                    if l[k] == "\\":
+                        k += 2
+                        continue
+                    if l[k] == c:
+                        k += 1
+                        break
+                    k += 1
+                res.append(l[j:k])
+                j = k
+                continue
+            if not is_py and l.startswith("//", j):
+                break
+            if is_py and c == "#":
+                break
+            if not is_py and l.startswith("/*", j):
+                in_block = True
+                j += 2
+                continue
+            res.append(c)
+            j += 1
+        out.append("".join(res))
+    return out
+
 group = re.compile(r"\bdescribe(?:\.\w+)*\s*\(")
-def test_starts(lines):
+def test_starts(lines, is_py=False):
     """(line, name) of every test, groups (describe) aside: a named call, or a
     Deno.test({ name, ... }) object."""
+    clean = code_lines(lines, is_py)
     starts = []
-    for i, l in enumerate(lines):
+    for i, l in enumerate(clean):
         m = testdef.search(l)
         if m and not group.search(l):
             starts.append((i, name(m)))
         elif not m and deno_test.search(l):
-            for j in range(i, len(lines)):
-                if j > i and deno_test.search(lines[j]):
+            for j in range(i, len(clean)):
+                if j > i and deno_test.search(clean[j]):
                     break
-                n = prop_name.search(lines[j])
+                n = prop_name.search(clean[j])
                 if n:
                     starts.append((i, n.group(2)))
                     break
@@ -259,8 +301,7 @@ stub_line = re.compile(
 stub_stmt = re.compile(rf"^{stub_call.pattern}\s*;?$")
 
 def strip_comments(line, is_py=False):
-    pat = rf"({str_lit})|(//.*|#.*|/\*.*?\*/)" if is_py else rf"({str_lit})|(//.*|/\*.*?\*/)"
-    return re.sub(pat, lambda m: m.group(1) if m.group(1) is not None else "", line)
+    return code_lines([line], is_py)[0]
 
 js_header = re.compile(
     rf"""^(?:Deno\.)?(?:test|it)(?:\.\w+)*\s*\(\s*{str_lit}\s*,\s*"""
@@ -392,7 +433,7 @@ def sources(lines, file):
         return found
     marks = old_m if lines is old_l else new_m
     out = []
-    for i, t in test_starts(lines):
+    for i, t in test_starts(lines, file.endswith(".py")):
         span = block(lines, i)
         out.append((span, t, bool(marks[t]), stub_only(lines, span, i, file)))
     return out
