@@ -490,6 +490,27 @@ TS
   git add -A && out=$(bash "$DIFF" HEAD) && grep -q "^MOVED .*account's limit" <<<"$out")
 }
 
+# A criterion only counts as moved when another file holds its exact name.
+t_diff_moved_name_prefix_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test.failing('given a', () => {\n  pending('device');\n});\ntest('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a longer criterion\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.longer.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q '^WEAKENED .*x.test.ts' <<<"$out" && ! grep -q '^MOVED' <<<"$out")
+}
+t_diff_moved_deno_object_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p supabase/functions/acceptance .maestro/acceptance \
+    && printf "Deno.test({\n  name: 'given d',\n  ignore: true,\n  fn() { assert(d()) },\n});\n" > supabase/functions/acceptance/u_test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm supabase/functions/acceptance/u_test.ts \
+    && printf "appId: x\nname: given d\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/u.given-d.yaml \
+    && git add -A && out=$(bash "$DIFF" HEAD) && grep -q '^MOVED .*u_test.ts' <<<"$out")
+}
+
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
@@ -504,6 +525,8 @@ check "acceptance-diff reports a pending test moved to another runner" t_diff_mo
 check "acceptance-diff reports a file whose criteria all moved"  t_diff_moved_file_ok
 check "acceptance-diff flags a deleted file only partly moved"   t_diff_partly_moved_file_flagged
 check "acceptance-diff reads a criterion name with an escaped quote" t_diff_moved_escaped_name_ok
+check "acceptance-diff needs the exact criterion name to call it moved" t_diff_moved_name_prefix_flagged
+check "acceptance-diff reports a moved Deno.test({...})"        t_diff_moved_deno_object_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

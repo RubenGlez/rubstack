@@ -118,18 +118,48 @@ def flat(text):
     whitespace collapsed."""
     return " ".join(text.replace("''", "'").replace("\\'", "'").replace('\\"', '"').split())
 
+literal = re.compile(r"""(['"`])((?:\\.|(?!\1).)*)\1""")
+sql_literal = re.compile(r"'((?:''|[^'])*)'")
+yaml_name = re.compile(r"^\s*name:\s*(.+?)\s*$", re.M)
+def criteria(text):
+    """Every whole string a criterion name can be in a file: quoted literals
+    (test names, Deno names, pgTAP descriptions) and a Maestro flow's name."""
+    found = {flat(m.group(2)) for m in literal.finditer(text)}
+    found |= {flat(m.group(1)) for m in sql_literal.finditer(text)}
+    found |= {flat(m.group(1).strip("'\"")) for m in yaml_name.finditer(text)}
+    return found
+
 def elsewhere(name):
-    """The other acceptance file that holds this criterion, if any."""
+    """The other acceptance file that holds exactly this criterion, if any."""
     want = flat(name)
     for f in os.environ.get("ACCEPTANCE_NOW", "").splitlines():
         if f == path:
             continue
         try:
-            if want in flat(open(f, encoding="utf-8", errors="replace").read()):
+            if want in criteria(open(f, encoding="utf-8", errors="replace").read()):
                 return f
         except OSError:
             pass
     return None
+
+group = re.compile(r"\bdescribe(?:\.\w+)*\s*\(")
+def test_starts(lines):
+    """(line, name) of every test, groups (describe) aside: a named call, or a
+    Deno.test({ name, ... }) object."""
+    starts = []
+    for i, l in enumerate(lines):
+        m = testdef.search(l)
+        if m and not group.search(l):
+            starts.append((i, name(m)))
+        elif not m and deno_test.search(l):
+            for j in range(i, len(lines)):
+                if j > i and deno_test.search(lines[j]):
+                    break
+                n = prop_name.search(lines[j])
+                if n:
+                    starts.append((i, n.group(2)))
+                    break
+    return starts
 
 opener, closer = re.compile(r"[({\[]"), re.compile(r"[)}\]]")
 def block(lines, i):
@@ -139,7 +169,7 @@ def block(lines, i):
     indent = len(lines[i]) - len(lines[i].lstrip())
     for j in range(i, len(lines)):
         l = lines[j]
-        if j > i and testdef.search(l):
+        if j > i and (testdef.search(l) or deno_test.search(l)):
             break
         if j > i and lines[i].rstrip().endswith(":") and l.strip() and len(l) - len(l.lstrip()) <= indent:
             break
@@ -159,23 +189,17 @@ old_m, new_m = marked(old_l), marked(new_l)
 # A pending test that left this file and whose criterion is now in another
 # acceptance file moved to the runner that can check it. Its lines are not a
 # weakening; a marked test that vanished from every file still is.
-new_text = flat(new)
+still_here = criteria(new)
 moved, moved_lines = {}, set()
-for i, l in enumerate(old_l):
-    m = testdef.search(l)
-    if not m or not old_m[name(m)] or flat(name(m)) in new_text:
+for i, t in test_starts(old_l):
+    if not old_m[t] or flat(t) in still_here:
         continue
-    dest = elsewhere(name(m))
+    dest = elsewhere(t)
     if dest:
-        moved[name(m)] = dest
+        moved[t] = dest
         moved_lines.update(block(old_l, i))
 
-group = re.compile(r"\bdescribe(?:\.\w+)*\s*\(")
-def tests(lines):
-    """Names of the tests in these lines, groups (describe) aside."""
-    return [name(m) for l in lines if not group.search(l) for m in [testdef.search(l)] if m]
-
-if moved and not tests(new_l) and all(t in moved for t in tests(old_l)):
+if moved and not test_starts(new_l) and all(t in moved for _, t in test_starts(old_l)):
     print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
     sys.exit(0)
 for t, dest in sorted(moved.items()):
