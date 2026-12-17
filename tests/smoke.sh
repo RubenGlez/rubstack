@@ -277,6 +277,17 @@ t_status_per_feature_across_runners() {
   local out; out=$(run_session_start "$d")
   grep -q 'Features : 1 done · 3 pending · 0 without tests' <<<"$out"
 }
+# One Maestro flow per criterion: <slug>.<criterion>.yaml all count for <slug>.
+t_status_maestro_flow_per_criterion() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test('given a', () => {})\n" > tests/acceptance/share.test.ts \
+    && printf "appId: x\nname: given b\n---\n- launchApp\n" > .maestro/acceptance/share.given-b.yaml \
+    && printf "appId: x\nname: given c\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/share.given-c.yaml \
+    && git add -A)
+  local out; out=$(run_session_start "$d")
+  grep -q 'Features : 0 done · 1 pending · 0 without tests' <<<"$out"
+}
 t_next_dev_plan() {
   local d; d=$(tmpdir)
   (cd "$d" && git init -q && mkdir -p tests/acceptance .rubstack/product \
@@ -322,6 +333,7 @@ check "Reads feature status from acceptance test markers" t_status_from_tests
 check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
 check "Suggests /ideate when there are no product docs"   t_next_ideate
 check "Counts status per feature across runners (pgTAP, Deno, Maestro)" t_status_per_feature_across_runners
+check "One Maestro flow per criterion counts for its feature" t_status_maestro_flow_per_criterion
 check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
 check "Leaves kept operational docs alone (runbooks, QA accounts)" t_kept_ops_docs_not_flagged
 check "Flags harness-era per-feature specs (engineering/features/)" t_harness_feature_specs_flagged
@@ -421,6 +433,63 @@ t_diff_flags_moved_runner_markers() {
     && grep -q 'q.sql: marker added' <<<"$out" && grep -q "u.test.ts: marker added to given b" <<<"$out")
 }
 
+# A pending test moved to the runner that can check it keeps its criterion:
+# the move is reported, not flagged as a weakening.
+t_diff_moved_pending_test_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "import { pending } from '../support/pending';\n\ndescribe('X', () => {\n  test.failing('given a, then b', () => {\n    pending('verify on a device');\n  });\n\n  test('given c', () => {\n    expect(c()).toBe(1);\n  });\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "import { pending } from '../support/pending';\n\ndescribe('X', () => {\n  test('given c', () => {\n    expect(c()).toBe(1);\n  });\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a, then b\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-a.yaml \
+    && git add -A && out=$(bash "$DIFF" HEAD) \
+    && grep -q '^MOVED .*x.test.ts: given a, then b' <<<"$out" \
+    && ! grep -qE '^(WEAKENED|DONE)' <<<"$out")
+}
+t_diff_moved_file_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/tests/acceptance \
+    && printf "import { pending } from '../support/pending';\n\ndescribe('Y', () => {\n  test.failing('given p', () => {\n    pending('local stack');\n  });\n  test.failing('given q', () => {\n    pending('local stack');\n  });\n});\n" > tests/acceptance/y.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm tests/acceptance/y.test.ts \
+    && printf "SELECT plan(2);\nSELECT todo_start('pending');\nSELECT ok(false, 'given p');\nSELECT ok(false, 'given q');\nSELECT todo_end();\n" > supabase/tests/acceptance/y.test.sql \
+    && git add -A && out=$(bash "$DIFF" HEAD) \
+    && grep -q '^MOVED .*y.test.ts' <<<"$out" && ! grep -q '^WEAKENED' <<<"$out")
+}
+t_diff_partly_moved_file_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/tests/acceptance \
+    && printf "test.failing('given p', () => {\n  pending('local stack');\n});\ntest('given r', () => {\n  expect(r()).toBe(1);\n});\n" > tests/acceptance/z.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && rm tests/acceptance/z.test.ts \
+    && printf "SELECT plan(1);\nSELECT todo_start('pending');\nSELECT ok(false, 'given p');\nSELECT todo_end();\n" > supabase/tests/acceptance/z.test.sql \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) && grep -q '^WEAKENED .*z.test.ts' <<<"$out")
+}
+
+# A criterion name with an escaped quote is still one name.
+t_diff_moved_escaped_name_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/functions/acceptance \
+    && cat > tests/acceptance/q.test.ts <<'TS'
+test.failing('given the account\'s limit, then it fails', () => {
+  pending('local stack');
+});
+test('given b', () => {
+  expect(b()).toBe(1);
+});
+TS
+  git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given b', () => {\n  expect(b()).toBe(1);\n});\n" > tests/acceptance/q.test.ts \
+    && cat > supabase/functions/acceptance/q_test.ts <<'TS'
+Deno.test({
+  name: "given the account's limit, then it fails",
+  ignore: true,
+  fn() {},
+});
+TS
+  git add -A && out=$(bash "$DIFF" HEAD) && grep -q "^MOVED .*account's limit" <<<"$out")
+}
+
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
 check "acceptance-diff flags a deleted acceptance file"    t_diff_flags_deletion
@@ -431,6 +500,10 @@ check "acceptance-diff accepts removing an in-body test.fail()" t_diff_inline_ma
 check "acceptance-diff flags a removed user action"     t_diff_flags_removed_action
 check "acceptance-diff accepts removing pgTAP, Maestro and Deno markers" t_diff_runner_markers_removed_ok
 check "acceptance-diff flags a marker moved inside Deno.test or pgTAP" t_diff_flags_moved_runner_markers
+check "acceptance-diff reports a pending test moved to another runner" t_diff_moved_pending_test_ok
+check "acceptance-diff reports a file whose criteria all moved"  t_diff_moved_file_ok
+check "acceptance-diff flags a deleted file only partly moved"   t_diff_partly_moved_file_flagged
+check "acceptance-diff reads a criterion name with an escaped quote" t_diff_moved_escaped_name_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 

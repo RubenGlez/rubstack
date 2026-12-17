@@ -12,6 +12,8 @@ A feature's tests are named after its slug in `.rubstack/product/roadmap.md` and
 | The server: database rules, policies, functions | The server's runner: `supabase/tests/acceptance/csv-export.sql` (pgTAP), `supabase/functions/tests/acceptance/csv-export.test.ts` (Deno) |
 | What only the running app shows: gestures, camera, native sheets, notifications, a real build | An end-to-end flow: `.maestro/acceptance/csv-export.yaml` (Maestro, mobile), `e2e/acceptance/csv-export.spec.ts` (Playwright, web) |
 
+A runner whose file holds a single test, as a Maestro flow does, takes one file per criterion: `.maestro/acceptance/csv-export.empty-table.yaml`, with the criterion in the flow's `name:`. Everything before the first dot is the slug, so every file counts for the feature.
+
 Never park a criterion as a stub in a runner that can't check it (a test whose body only says what to verify elsewhere): it reads as pending forever and hides whether the feature works. A project missing the runner a criterion needs gets it when `/dev-plan` sets up the stack.
 
 The files have no prose header. The roadmap entry says why the feature exists; the tests say what it does.
@@ -51,6 +53,7 @@ To list pending files: `grep -rlE 'test\.fail\(|\.failing\(|\.fails\(|xfail|#\[i
 ## Rules for whoever touches them
 
 - **Never weaken a test to make it pass.** Changing an assertion, deleting a test or loosening a "then" is a behavior change: only `/task` (behavior change), `/product-plan` + `/dev-plan`, or an explicit user decision may do it, and the commit body says why. [`scripts/acceptance-diff.sh <base>`](scripts/acceptance-diff.sh) flags every removed or changed code line since a base ref (comments and markers aside) and exits 1 when there is one.
+- **Moving a criterion to the runner that can check it** keeps its name word for word (the test name, the flow's `name:`, the pgTAP assertion's description): `acceptance-diff.sh` then reports the old test as MOVED, not WEAKENED. A criterion already covered by an existing test under another name still shows as WEAKENED, and the PR says which test covers it.
 - **Implementing a feature** means making its tests pass and removing the marker, nothing else in the test file.
 - **A failure found outside the tests** (in `/qa`, a bug report, a review) becomes a new test in the feature's file before or with the fix. If it isn't fixed now, it lands marked, so the backlog lives in code.
 - **Unit and integration tests** stay wherever the project keeps them. Only the user-facing criteria live in `acceptance/`.

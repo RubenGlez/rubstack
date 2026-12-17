@@ -7,6 +7,9 @@
 #             a marked test included), a file deleted or moved out of acceptance/,
 #             or a skip/expected-failure marker added to a test
 #   DONE      a file lost its marker: the feature now claims to be done
+#   MOVED     a pending test (or a whole file of them) left this file, and its
+#             criterion, by name, is in another acceptance file: the runner
+#             that can check it
 #   ADDED     a new acceptance file
 # Exits 1 when anything is WEAKENED. That is legitimate only for a behavior
 # change whose commit body says why; otherwise it is a regression.
@@ -17,6 +20,11 @@ base="${1:?usage: acceptance-diff.sh <base-ref>}"
 . "$(dirname "${BASH_SOURCE[0]}")/acceptance-lib.sh"
 
 git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "unknown ref: $base" >&2; exit 2; }
+
+# Every acceptance file in the working tree, tracked or new: where a pending
+# test moved to another runner is looked up by its criterion's name.
+ACCEPTANCE_NOW=$(git ls-files --cached --others --exclude-standard 2>/dev/null | grep -E '(^|/)acceptance/[^/]+$')
+export ACCEPTANCE_NOW
 
 weakened=0
 while IFS=$'\t' read -r status path rest; do
@@ -29,21 +37,21 @@ while IFS=$'\t' read -r status path rest; do
   [ $((in_old + in_new)) -gt 0 ] || continue
   case "$status" in
     A) echo "ADDED     $path"; continue ;;
-    D) echo "WEAKENED  $path: file deleted"; weakened=1; continue ;;
   esac
   if [ "$in_new" = 0 ]; then echo "WEAKENED  $old_path: moved out of acceptance/ to $path"; weakened=1; continue; fi
   if [ "$in_old" = 0 ]; then echo "ADDED     $path"; continue; fi
   old=$(git show "$base:$old_path" 2>/dev/null) || old=""
-  new=$(cat "$path" 2>/dev/null) || new=""
-  out=$(PENDING_RE="$PENDING_RE" python3 - "$path" "$old" "$new" <<'PY'
+  new=""
+  [ "$status" = D ] || new=$(cat "$path" 2>/dev/null) || new=""
+  out=$(PENDING_RE="$PENDING_RE" python3 - "$path" "$old" "$new" "$status" <<'PY'
 import os, re, sys
 from collections import Counter
-path, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+path, old, new, status = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 pending = re.compile(os.environ["PENDING_RE"])
 # Every line of an acceptance test is the spec: setup, actions and assertions
 # alike. Only blank lines, comments and markers may go.
 comment = re.compile(r"^(//|#|/\*|\*|--)")
-testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])(.+?)\1|def (test_\w+)|fn (\w+)|func (Test\w+)""")
+testdef = re.compile(r"""\b(?:test|it|describe)(?:\.\w+)*\s*\(\s*(['"`])((?:\\.|(?!\1).)+)\1|def (test_\w+)|fn (\w+)|func (Test\w+)""")
 # A marker is a modifier on a test, not part of it: strip it before comparing,
 # so removing one is not a removed line and deleting a marked test is.
 modifier = re.compile(r"\.(?:fails?|failing|skip)\s*\(")
@@ -63,7 +71,7 @@ def name(m):
 todo_start = re.compile(r"todo_start\s*\(")
 todo_end = re.compile(r"todo_end\s*\(")
 deno_test = re.compile(r"\bDeno\.test\s*\(")
-prop_name = re.compile(r"""\bname\s*:\s*(['"`])(.+?)\1""")
+prop_name = re.compile(r"""\bname\s*:\s*(['"`])((?:\\.|(?!\1).)+)\1""")
 
 def owner(lines, i):
     """Runners whose marker names no test: a pgTAP TODO block covers the
@@ -105,16 +113,88 @@ def marked(lines):
         ids[name(m) if m else (norm(l) or l.strip())] += 1
     return ids
 
+def flat(text):
+    """Text as a criterion name appears in any runner: quotes unescaped,
+    whitespace collapsed."""
+    return " ".join(text.replace("''", "'").replace("\\'", "'").replace('\\"', '"').split())
+
+def elsewhere(name):
+    """The other acceptance file that holds this criterion, if any."""
+    want = flat(name)
+    for f in os.environ.get("ACCEPTANCE_NOW", "").splitlines():
+        if f == path:
+            continue
+        try:
+            if want in flat(open(f, encoding="utf-8", errors="replace").read()):
+                return f
+        except OSError:
+            pass
+    return None
+
+opener, closer = re.compile(r"[({\[]"), re.compile(r"[)}\]]")
+def block(lines, i):
+    """Line numbers of the test that starts at line i: until its brackets
+    close, or its indented body ends, and never past the next test."""
+    span, depth, opened = [], 0, False
+    indent = len(lines[i]) - len(lines[i].lstrip())
+    for j in range(i, len(lines)):
+        l = lines[j]
+        if j > i and testdef.search(l):
+            break
+        if j > i and lines[i].rstrip().endswith(":") and l.strip() and len(l) - len(l.lstrip()) <= indent:
+            break
+        span.append(j)
+        depth += len(opener.findall(l)) - len(closer.findall(l))
+        opened = opened or depth > 0
+        if opened and depth <= 0:
+            break
+    while span and i > 0 and lines[i - 1].lstrip().startswith(("@", "#[")):
+        i -= 1
+        span.insert(0, i)
+    return span
+
 old_l, new_l = old.splitlines(), new.splitlines()
+old_m, new_m = marked(old_l), marked(new_l)
+
+# A pending test that left this file and whose criterion is now in another
+# acceptance file moved to the runner that can check it. Its lines are not a
+# weakening; a marked test that vanished from every file still is.
+new_text = flat(new)
+moved, moved_lines = {}, set()
+for i, l in enumerate(old_l):
+    m = testdef.search(l)
+    if not m or not old_m[name(m)] or flat(name(m)) in new_text:
+        continue
+    dest = elsewhere(name(m))
+    if dest:
+        moved[name(m)] = dest
+        moved_lines.update(block(old_l, i))
+
+group = re.compile(r"\bdescribe(?:\.\w+)*\s*\(")
+def tests(lines):
+    """Names of the tests in these lines, groups (describe) aside."""
+    return [name(m) for l in lines if not group.search(l) for m in [testdef.search(l)] if m]
+
+if moved and not tests(new_l) and all(t in moved for t in tests(old_l)):
+    print(f"MOVED     {path}: every criterion moved to " + ", ".join(sorted(set(moved.values()))))
+    sys.exit(0)
+for t, dest in sorted(moved.items()):
+    print(f"MOVED     {path}: {flat(t)} -> {dest}")
+if status == "D":
+    print(f"WEAKENED  {path}: file deleted")
+    sys.exit(0)
+
 kept = Counter(norm(l) for l in new_l)
-for l in old_l:
+for i, l in enumerate(old_l):
+    if i in moved_lines:
+        continue
     n = norm(l)
     if kept[n]:
         kept[n] -= 1
     elif n and not comment.match(n):
         print(f"WEAKENED  {path}: removed or changed: {n}")
-old_m, new_m = marked(old_l), marked(new_l)
-if old_m and not new_m:
+left_m = old_m - Counter(moved.keys())
+if left_m and not new_m:
     print(f"DONE      {path}: marker removed")
 if old_l:
     for t in sorted(new_m - old_m):
