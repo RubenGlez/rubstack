@@ -26,24 +26,8 @@ git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "unknown ref: $b
 ACCEPTANCE_NOW=$(git ls-files --cached --others --exclude-standard 2>/dev/null | grep -E '(^|/)acceptance/[^/]+$')
 export ACCEPTANCE_NOW
 
-weakened=0
-while IFS=$'\t' read -r status path rest; do
-  [ -n "$path" ] || continue
-  old_path="$path"
-  case "$status" in R*) path="$rest" ;; esac
-  in_old=0; in_new=0
-  grep -qE '(^|/)acceptance/[^/]+$' <<<"$old_path" && in_old=1
-  grep -qE '(^|/)acceptance/[^/]+$' <<<"$path" && in_new=1
-  [ $((in_old + in_new)) -gt 0 ] || continue
-  case "$status" in
-    A) echo "ADDED     $path"; continue ;;
-  esac
-  if [ "$in_new" = 0 ]; then echo "WEAKENED  $old_path: moved out of acceptance/ to $path"; weakened=1; continue; fi
-  if [ "$in_old" = 0 ]; then echo "ADDED     $path"; continue; fi
-  old=$(git show "$base:$old_path" 2>/dev/null) || old=""
-  new=""
-  [ "$status" = D ] || new=$(cat "$path" 2>/dev/null) || new=""
-  out=$(PENDING_RE="$PENDING_RE" python3 - "$path" "$old" "$new" "$status" <<'PY'
+diff_acceptance_file() {
+  PENDING_RE="$PENDING_RE" python3 - "$1" "$2" "$3" "$4" <<'PY'
 import os, re, sys
 from collections import Counter
 path, old, new, status = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
@@ -76,17 +60,8 @@ deno_test = re.compile(r"\bDeno\.test\s*\(")
 prop_name = re.compile(r"""\bname\s*:\s*(['"`])((?:\\.|(?!\1).)+)\1""")
 
 def owner(lines, i):
-    """Runners whose marker names no test: a pgTAP TODO block covers the
-    assertions up to todo_end, a Deno.test({...}) option belongs to its name."""
-    if todo_start.search(lines[i]):
-        covered = []
-        for x in lines[i + 1:]:
-            if todo_end.search(x):
-                break
-            n = norm(x)
-            if n and not comment.match(n):
-                covered.append(n)
-        return "TODO block: " + " | ".join(covered)
+    """Runners whose marker names no test: a Deno.test({...}) option belongs
+    to its name."""
     start = next((j for j in range(i, -1, -1) if deno_test.search(lines[j])), None)
     if start is None or testdef.search(lines[start]):
         return None
@@ -98,9 +73,12 @@ def owner(lines, i):
             return m.group(2)
     return None
 
-def marked(lines):
+def marked(lines, file):
     """The tests each marker applies to: the test on its line or the next one
-    for a decorator, the enclosing test for a call inside a body."""
+    for a decorator, the enclosing test for a call inside a body, or each
+    statement inside a pgTAP TODO block."""
+    if file.endswith(".sql"):
+        return marked_sql(lines)
     ids = Counter()
     for i, l in enumerate(lines):
         if not pending.search(l):
@@ -207,7 +185,6 @@ def block(lines, i):
     return span
 
 old_l, new_l = old.splitlines(), new.splitlines()
-old_m, new_m = marked(old_l), marked(new_l)
 
 # A pending test that left this file and whose criterion is now in another
 # acceptance file moved to the runner that can check it. Its lines are not a
@@ -234,17 +211,123 @@ def sql_statements(lines):
         out.append((span, text))
     return out
 
-# A line of a pending stub: nothing that checks anything. Closing brackets, a
-# call whose arguments are only strings (pending('...'), test.fail()), and a
-# Deno test's options with an empty fn.
-stub_line = re.compile(r"""^\s*(?:[)}\];,]*|[\w.]+\(\s*(?:(['"`])(?:\\.|(?!\1).)*\1\s*,?\s*)*\)\s*[;,]?"""
-                       r"""|\w+\s*:\s*(?:(['"`])(?:\\.|(?!\2).)*\2|true|false|\[[^\]]*\])\s*,?"""
-                       r"""|(?:async\s+)?fn(?:\s*:\s*(?:async\s*)?\(\s*\)\s*=>|\s*\(\s*\))\s*\{\s*\}\s*,?)\s*$""")
+def sql_assertion_name(text):
+    if not sql_assertion.search(text):
+        return None
+    args = re.findall(r"'((?:''|[^'])*)'", text)
+    return args[-1] if args else None
 
-def stub_only(lines, span, header):
-    """Whether every line of a test's block, its first line aside, is a stub's."""
-    return all(stub_line.match(re.sub(r"//.*|/\*.*?\*/", "", lines[j]))
+def marked_sql(lines):
+    """Markers in a pgTAP file, keyed by criterion description when an assertion
+    inside a TODO block declares one, matching sources()."""
+    ids, todo, had = Counter(), False, False
+    for _, text in sql_statements(lines):
+        if todo_start.search(text):
+            todo, had = True, False
+        elif todo_end.search(text):
+            if todo and not had:
+                ids["TODO block: "] += 1
+            todo = False
+        elif todo:
+            desc = sql_assertion_name(text)
+            if desc:
+                ids[desc] += 1
+                had = True
+                continue
+            n = " ".join(norm(x) for x in text.splitlines() if norm(x) and not comment.match(norm(x)))
+            if n and not plan.match(n):
+                ids[n] += 1
+                had = True
+    if todo and not had:
+        ids["TODO block: "] += 1
+    return ids
+
+# Only known stub/marker calls with string-only arguments count as stubs;
+# unrecognized calls like setMode('strict') stay compared.
+str_lit = r"""(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)"""
+stub_call = re.compile(
+    rf"""(?:pending|(?:test|it)(?:\.\w+)*\.(?:fails?|failing|skip|fixme)|t\.Skip(?:Now)?|(?:pytest\.)?(?:xfail|skip)|(?:todo|unimplemented)!)"""
+    rf"""\(\s*(?:{str_lit}\s*(?:,\s*{str_lit}\s*)*)?\)"""
+)
+deno_opt = (
+    rf"""(?:\w+\s*:\s*(?:{str_lit}|true|false|\[[^\]]*\])"""
+    r"""|(?:async\s+)?fn(?:\s*:\s*(?:async\s*)?\(\s*\)\s*=>|\s*\(\s*\))\s*\{\s*\})"""
+)
+stub_line = re.compile(
+    rf"""^\s*(?:[)\}}\];,]*|{stub_call.pattern}\s*[;,]?|pass|\.\.\.|{deno_opt}\s*,?)\s*$"""
+)
+stub_stmt = re.compile(rf"^{stub_call.pattern}\s*;?$")
+
+def strip_comments(line, is_py=False):
+    pat = rf"({str_lit})|(//.*|#.*|/\*.*?\*/)" if is_py else rf"({str_lit})|(//.*|/\*.*?\*/)"
+    return re.sub(pat, lambda m: m.group(1) if m.group(1) is not None else "", line)
+
+js_header = re.compile(
+    rf"""^(?:Deno\.)?(?:test|it)(?:\.\w+)*\s*\(\s*{str_lit}\s*,\s*"""
+    r"""(?:\{[^}]*\}\s*,\s*)?(?:(?:async\s+)?(?:\([^)]*\)|[\w$]+)\s*=>|(?:async\s+)?function\s*\([^)]*\))\s*(.*)$"""
+)
+deno_obj_header = re.compile(r"^Deno\.test\s*\(\s*\{\s*(.*)$")
+deno_opts_re = re.compile(rf"^\s*{deno_opt}(?:\s*,\s*{deno_opt})*\s*,?\s*$")
+py_header = re.compile(r"^(?:async\s+)?def\s+test_\w+\s*\([^)]*\)\s*(?:->\s*[^:]+)?\s*:\s*(.*)$")
+brace_header = re.compile(r"^(?:(?:pub\s+)?(?:async\s+)?fn\s+\w+|func\s+Test\w+)\s*\([^)]*\)\s*(?:->\s*[^{]+)?\s*\{\s*(.*)$")
+
+def header_plain(line, is_py=False):
+    """Whether the header line of a test contains only the test wrapper and,
+    if inline, a stub body."""
+    s = strip_comments(line, is_py).strip()
+    m = deno_obj_header.match(s)
+    if m:
+        rest = m.group(1).strip()
+        if not rest:
+            return True
+        if rest.endswith(",") and deno_opts_re.match(rest):
+            return True
+        m2 = re.match(r"^(.*?)\}\s*\)\s*;?$", rest)
+        if not m2:
+            return False
+        inner = m2.group(1).strip()
+        return not inner or bool(deno_opts_re.match(inner))
+    m = js_header.match(s)
+    if m:
+        rest = m.group(1).strip()
+        if not rest:
+            return True
+        if rest.startswith("{"):
+            inner = rest[1:].strip()
+            if not inner or re.match(r"^\}\s*\)\s*;?$", inner):
+                return True
+            m2 = re.match(r"^(.*?)\}\s*\)\s*;?$", inner)
+            if m2:
+                inner = m2.group(1).strip()
+                return not inner or bool(stub_stmt.match(inner))
+            return bool(stub_stmt.match(inner))
+        m2 = re.match(r"^(.*?)\)\s*;?$", rest)
+        return bool(m2 and stub_call.fullmatch(m2.group(1).strip()))
+    if is_py:
+        m = py_header.match(s)
+        if m:
+            rest = m.group(1).strip()
+            return not rest or bool(stub_line.match(rest))
+    m = brace_header.match(s)
+    if m:
+        rest = m.group(1).strip()
+        if rest in ("", "}"):
+            return True
+        if rest.endswith("}"):
+            rest = rest[:-1].strip()
+        return bool(stub_line.match(rest))
+    return False
+
+def stub_only(lines, span, header, file):
+    """Whether every line of a test's block, decorators and header wrapper aside,
+    is a stub's."""
+    is_py = file.endswith(".py")
+    if not header_plain(lines[header], is_py):
+        return False
+    return all(stub_line.match(strip_comments(lines[j], is_py))
                for j in span if j != header and not lines[j].lstrip().startswith(("@", "#[")))
+
+old_m, new_m = marked(old_l, path), marked(new_l, path)
 
 def sources(lines, file):
     """(line numbers, criterion, pending, plain) of every criterion a file
@@ -265,16 +348,16 @@ def sources(lines, file):
                 todo = True
             elif todo_end.search(text):
                 todo = False
-            elif sql_assertion.search(text):
-                args = re.findall(r"'((?:''|[^'])*)'", text)
-                if args:
-                    found.append((span, args[-1], todo, all(uses[j] == 1 for j in span)))
+            else:
+                desc = sql_assertion_name(text)
+                if desc:
+                    found.append((span, desc, todo, all(uses[j] == 1 for j in span)))
         return found
     marks = old_m if lines is old_l else new_m
     out = []
     for i, t in test_starts(lines):
         span = block(lines, i)
-        out.append((span, t, bool(marks[t]), stub_only(lines, span, i)))
+        out.append((span, t, bool(marks[t]), stub_only(lines, span, i, file)))
     return out
 
 still_here = criteria(new, path)
@@ -315,7 +398,26 @@ if old_l:
     for t in sorted(new_m - old_m):
         print(f"WEAKENED  {path}: marker added to {t}")
 PY
-)
+}
+
+weakened=0
+while IFS=$'\t' read -r status path rest; do
+  [ -n "$path" ] || continue
+  old_path="$path"
+  case "$status" in R*) path="$rest" ;; esac
+  in_old=0; in_new=0
+  grep -qE '(^|/)acceptance/[^/]+$' <<<"$old_path" && in_old=1
+  grep -qE '(^|/)acceptance/[^/]+$' <<<"$path" && in_new=1
+  [ $((in_old + in_new)) -gt 0 ] || continue
+  case "$status" in
+    A) echo "ADDED     $path"; continue ;;
+  esac
+  if [ "$in_new" = 0 ]; then echo "WEAKENED  $old_path: moved out of acceptance/ to $path"; weakened=1; continue; fi
+  if [ "$in_old" = 0 ]; then echo "ADDED     $path"; continue; fi
+  old=$(git show "$base:$old_path" 2>/dev/null) || old=""
+  new=""
+  [ "$status" = D ] || new=$(cat "$path" 2>/dev/null) || new=""
+  out=$(diff_acceptance_file "$path" "$old" "$new" "$status")
   [ -n "$out" ] && echo "$out"
   grep -q '^WEAKENED' <<<"$out" && weakened=1
 done < <(git diff --name-status -M "$base" -- 2>/dev/null)

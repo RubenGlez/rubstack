@@ -546,7 +546,7 @@ t_diff_moved_from_flow_and_pgtap_ok() {
     && printf "Deno.test({\n  name: 'given s',\n  ignore: true,\n  fn() {},\n});\nDeno.test({\n  name: 'given f',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/s_test.ts \
     && git add -A && out=$(bash "$DIFF" HEAD) \
     && grep -q '^MOVED .*f.given-f.yaml' <<<"$out" && grep -q "^MOVED .*s.test.sql: given s" <<<"$out" \
-    && ! grep -q '^WEAKENED' <<<"$out")
+    && ! grep -qE '^(WEAKENED|DONE)' <<<"$out")
 }
 
 # Brackets inside strings and comments don't stretch a moved test's block.
@@ -589,6 +589,37 @@ t_diff_moved_sql_keeps_neighbour_on_line() {
     && printf "Deno.test({\n  name: 'given s',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/s_test.ts \
     && git add -A && ! out=$(bash "$DIFF" HEAD) && grep -q '^WEAKENED .*s.test.sql' <<<"$out")
 }
+t_diff_moved_inline_body_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test.failing('given a', () => expect(a()).toBe(1));\ntest.failing('given b', () => { expect(b()).toBe(1);\n});\ntest('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-a.yaml \
+    && printf "appId: x\nname: given b\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-b.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) \
+    && grep -q 'removed or changed:.*expect(a()).toBe(1)' <<<"$out" \
+    && grep -q 'removed or changed:.*expect(b()).toBe(1)' <<<"$out")
+}
+t_diff_moved_string_call_flagged() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
+    && printf "test.failing('given a', () => {\n  setMode('strict');\n});\ntest('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "test('given c', () => {\n  expect(c()).toBe(1);\n});\n" > tests/acceptance/x.test.ts \
+    && printf "appId: x\nname: given a\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/x.given-a.yaml \
+    && git add -A && ! out=$(bash "$DIFF" HEAD) && grep -q "removed or changed: setMode('strict')" <<<"$out")
+}
+t_diff_moved_pgtap_partial_todo_ok() {
+  local d; d=$(tmpdir)
+  (cd "$d" && git init -q && mkdir -p supabase/tests/acceptance supabase/functions/acceptance \
+    && printf "SELECT plan(3);\nSELECT todo_start('pending');\nSELECT ok(false, 'given s1');\nSELECT ok(false, 'given s2');\nSELECT todo_end();\nSELECT ok(true, 'given k');\n" > supabase/tests/acceptance/s.test.sql \
+    && git add -A && git -c user.email=t@t -c user.name=t commit -qm base \
+    && printf "SELECT plan(2);\nSELECT todo_start('pending');\nSELECT ok(false, 'given s2');\nSELECT todo_end();\nSELECT ok(true, 'given k');\n" > supabase/tests/acceptance/s.test.sql \
+    && printf "Deno.test({\n  name: 'given s1',\n  ignore: true,\n  fn() {},\n});\n" > supabase/functions/acceptance/s_test.ts \
+    && git add -A && out=$(bash "$DIFF" HEAD) \
+    && grep -q '^MOVED .*s.test.sql: given s1' <<<"$out" && ! grep -qE '^(WEAKENED|DONE)' <<<"$out")
+}
 
 check "acceptance-diff accepts a removed marker as DONE"   t_diff_marker_removed_ok
 check "acceptance-diff flags removed assertions and new skips" t_diff_flags_weakening
@@ -613,6 +644,9 @@ check "acceptance-diff ignores brackets in strings when bounding a test" t_diff_
 check "acceptance-diff compares a moved test that is not a plain stub" t_diff_moved_multiline_literal_keeps_setup
 check "acceptance-diff takes destinations only from declared tests" t_diff_move_ignores_plain_name_property
 check "acceptance-diff compares other SQL statements on a moved line" t_diff_moved_sql_keeps_neighbour_on_line
+check "acceptance-diff flags a moved one-line test with an inline check" t_diff_moved_inline_body_flagged
+check "acceptance-diff compares unrecognized string-argument calls" t_diff_moved_string_call_flagged
+check "acceptance-diff keeps remaining TODO markers when one pgTAP criterion moves" t_diff_moved_pgtap_partial_todo_ok
 
 # ── 6. Metrics collector ───────────────────────────────────────────────────────
 
