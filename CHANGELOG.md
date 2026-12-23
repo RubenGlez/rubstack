@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-23
 
 **Breaking: the plugin ships no hooks.** Nothing runs on its own in your sessions any more; each rule moved to the skill that applies it.
 
