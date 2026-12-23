@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Smoke tests for the rubstack plugin: manifest, skills, and hooks.
+# Smoke tests for the rubstack plugin: manifest, skills, and scripts.
 # Runs in isolated temp dirs — nothing in your real HOME is touched.
 #
 # Usage: bash tests/smoke.sh
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-HOOKS="$ROOT/scripts/hooks"
 
 PASS=0; FAIL=0
 CLEANUP_DIRS=()
@@ -22,9 +21,6 @@ check() {
   if "$@" >/dev/null 2>&1; then pass "$desc"; else fail "$desc"; fi
 }
 tmpdir() { local d; d=$(mktemp -d); CLEANUP_DIRS+=("$d"); echo "$d"; }
-
-# Feed a Bash tool call to a PreToolUse hook; returns the hook's exit code.
-bash_hook() { printf '%s' "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$2")}}" | bash "$HOOKS/$1" 2>/dev/null; }
 
 # ── 1. Manifests ───────────────────────────────────────────────────────────────
 
@@ -44,33 +40,44 @@ assert p['name'] == m['name'] == m['plugins'][0]['name'] == 'rubstack'
 PY
 }
 
-t_hook_scripts_exist() {
-  python3 - "$ROOT" <<'PY'
-import json, re, sys
-from pathlib import Path
-root = Path(sys.argv[1])
-plugin = json.loads((root / '.claude-plugin' / 'plugin.json').read_text())
-for entries in plugin['hooks'].values():
-    for e in entries:
-        for h in e['hooks']:
-            m = re.search(r'scripts/hooks/(\S+\.sh)', h['command'])
-            assert m and (root / 'scripts/hooks' / m.group(1)).exists(), h['command']
-PY
-}
+# Rules live in the skills that apply them; nothing runs on its own.
+t_no_hooks() { [ ! -e "$ROOT/hooks" ] && ! grep -q '"hooks"' "$ROOT/.claude-plugin/plugin.json"; }
 
 check "plugin.json and marketplace.json are valid JSON" t_json_valid
 check "Plugin and marketplace are both named rubstack"  t_names_match
-check "Every hook command points at an existing script" t_hook_scripts_exist
+check "The plugin ships no hooks"                  t_no_hooks
 
 # ── 2. Skills ──────────────────────────────────────────────────────────────────
 
 section "2. Skills"
 
+t_manual_in_codex() {
+  python3 - "$ROOT" <<'PY'
+import sys
+from pathlib import Path
+for f in (Path(sys.argv[1]) / 'skills').glob('*/SKILL.md'):
+    manual = 'disable-model-invocation: true' in f.read_text().split('---')[1]
+    y = f.parent / 'agents' / 'openai.yaml'
+    assert manual == (y.exists() and 'allow_implicit_invocation: false' in y.read_text()), f
+PY
+}
+
+t_quoted_frontmatter() {
+  python3 - "$ROOT" <<'PY'
+import re, sys
+from pathlib import Path
+for f in Path(sys.argv[1]).glob('skills/*/SKILL.md'):
+    for l in f.read_text().split('---')[1].splitlines():
+        m = re.match(r'[\w-]+: (.*)', l)
+        assert not (m and ': ' in m[1] and m[1][0] not in '"\'|>'), f'{f}: {l}'
+PY
+}
+
 t_frontmatter() {
   python3 - "$ROOT" <<'PY'
 import sys
 from pathlib import Path
-for p in [*Path(sys.argv[1], 'skills').rglob('SKILL.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('SKILL.md')]:
+for p in [*Path(sys.argv[1], 'skills').rglob('SKILL.md'), *Path(sys.argv[1], '.agents', 'skills').rglob('SKILL.md')]:
     head = p.read_text().split('---')[1]
     assert 'name:' in head and 'description:' in head, p
 PY
@@ -87,7 +94,7 @@ t_relative_links_resolve() {
 import re, sys
 from pathlib import Path
 bad = []
-for md in [*Path(sys.argv[1], 'skills').rglob('*.md'), *Path(sys.argv[1], '.claude', 'skills').rglob('*.md')]:
+for md in [*Path(sys.argv[1], 'skills').rglob('*.md'), *Path(sys.argv[1], '.agents', 'skills').rglob('*.md')]:
     text = re.sub(r'```.*?```', '', md.read_text(), flags=re.S)  # skip example templates
     for target in re.findall(r'\]\(([^)#\s]+\.md)(?:#[^)]*)?\)', text):
         if target.startswith('http'):
@@ -99,12 +106,29 @@ if bad:
 PY
 }
 
-# Claude Code only, and the doc store is .rubstack/.
-t_no_stale_refs() {
-  ! grep -rniE 'codex|opencode|runtime-parallelism|update\.sh|setup\.sh|\.harness/' "$ROOT/skills" "$ROOT/scripts"
+# Skills run in Claude Code and Codex: say what to do, not whose tool does it.
+# /metrics is Claude Code only.
+t_no_agent_tool_names() {
+  ! grep -rnE 'Agent tool|subagent_type|Skill tool|AskUserQuestion|ToolSearch|TodoWrite|ArtifactData' \
+      "$ROOT/skills" "$ROOT/.agents/skills" --exclude-dir=metrics \
+    && grep -q '^\*\*Claude Code only\.\*\*' "$ROOT/skills/metrics/SKILL.md"
 }
 
-t_no_macos_only() { ! grep -rnE 'launchctl|launchd|pbcopy|osascript|/Library/' "$ROOT/skills" "$ROOT/scripts"; }
+# Codex finds the repo's own skills in .agents/skills, Claude Code in .claude/skills.
+t_repo_skills_in_both() {
+  local d n
+  for d in "$ROOT"/.agents/skills/*/; do
+    n=$(basename "$d")
+    [ "$ROOT/.claude/skills/$n/SKILL.md" -ef "$d/SKILL.md" ] || { echo "$n"; return 1; }
+  done
+}
+
+# The doc store is .rubstack/ and there is no installer.
+t_no_stale_refs() {
+  ! grep -rniE 'opencode|runtime-parallelism|update\.sh|setup\.sh|\.harness/' "$ROOT/skills"
+}
+
+t_no_macos_only() { ! grep -rnE 'launchctl|launchd|pbcopy|osascript|/Library/' "$ROOT/skills"; }
 
 # doctier is for public repos only: skills must reach it through doc-store.md,
 # never call it unconditionally.
@@ -125,8 +149,20 @@ t_no_engineering_docs() {
 # pending test looks like.
 t_pending_pattern_shared() {
   local re
-  re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$ROOT/skills/_shared/scripts/acceptance-lib.sh")
+  re=$(sed -n "s/^PENDING_RE='\(.*\)'$/\1/p" "$ROOT/skills/_shared/scripts/acceptance-diff.sh")
   [ -n "$re" ] && grep -qF "grep -rlE '$re'" "$ROOT/skills/_shared/acceptance-tests.md"
+}
+
+# A fresh clone of a public repo has no encryption filter: a skill that uses the
+# product docs must send the agent to unlock them first. /handoff only names
+# them.
+t_product_docs_unlock_first() {
+  local f bad=0
+  for f in $(grep -lF '.rubstack/product' "$ROOT"/skills/*/SKILL.md); do
+    case "$f" in */handoff/*) continue ;; esac
+    grep -qF 'doc-store.md#unlock-before-use' "$f" || { echo "$f"; bad=1; }
+  done
+  return "$bad"
 }
 
 # README is the user-facing map: every skill has a row, every row a skill.
@@ -169,57 +205,39 @@ t_user_invoked_by_default() {
   return "$bad"
 }
 
+check "Manual skills are manual in Codex too"         t_manual_in_codex
+check "Frontmatter values with a colon are quoted"    t_quoted_frontmatter
 check "Every SKILL.md has name and description"        t_frontmatter
 check "Only $MODEL_INVOKED are model-invoked; the rest are user-invoked" t_user_invoked_by_default
 check "README has one row per skill"                    t_readme_lists_skills
 check "Skills that call gh link github-access.md"       t_gh_via_github_access
 check "No skill writes or reads dissolved engineering docs" t_no_engineering_docs
-check "acceptance-lib.sh and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
+check "acceptance-diff.sh and acceptance-tests.md share the pending pattern" t_pending_pattern_shared
 check "Skills reach doctier only through doc-store.md" t_doctier_only_via_doc_store
+check "Skills that use product docs unlock them first" t_product_docs_unlock_first
 check "Workflow chain skills all exist"                t_workflow_chain
 check "Relative .md links in skills resolve"           t_relative_links_resolve
-check "No Codex/OpenCode/installer or .harness refs"     t_no_stale_refs
-check "No macOS-only commands in skills or hooks"      t_no_macos_only
+check "No OpenCode/installer or .harness refs"         t_no_stale_refs
+check "Skills name no agent-specific tools"            t_no_agent_tool_names
+check "Repo skills load in Claude Code and Codex"      t_repo_skills_in_both
+check "No macOS-only commands in skills" t_no_macos_only
 
-# ── 3. Guard hooks ─────────────────────────────────────────────────────────────
+# ── 3. Doctier unlock ──────────────────────────────────────────────────────────
 
-section "3. Guard hooks"
+section "3. Doctier unlock"
 
-t_blocks_force_push() { ! bash_hook block-dangerous-git.sh 'git push --force origin main'; }
-t_blocks_reset_hard() { ! bash_hook block-dangerous-git.sh 'git reset --hard HEAD~1'; }
-t_allows_push()       { bash_hook block-dangerous-git.sh 'git push -u origin feature'; }
-t_allows_push_after_rm_f() { bash_hook block-dangerous-git.sh 'rm -f node_modules && git push -u origin feature'; }
-t_blocks_chained_force()   { ! bash_hook block-dangerous-git.sh 'cd repo && git push origin main -f'; }
-t_blocks_refspec()         { ! bash_hook block-dangerous-git.sh 'git fetch; git push origin +main'; }
-t_blocks_spike()      { ! bash_hook block-prototype-commit.sh 'git add _spike/x.ts && git commit -m wip'; }
-t_allows_commit()     { local d; d=$(tmpdir); (cd "$d" && git init -q && bash_hook block-prototype-commit.sh 'git commit -m ok'); }
-
-check "Blocks git push --force"           t_blocks_force_push
-check "Blocks git reset --hard"           t_blocks_reset_hard
-check "Allows a normal git push"          t_allows_push
-check "Allows a push chained after rm -f"  t_allows_push_after_rm_f
-check "Blocks a chained push -f"           t_blocks_chained_force
-check "Blocks a +refspec push"             t_blocks_refspec
-check "Blocks committing _spike/ code"    t_blocks_spike
-check "Allows an ordinary commit"         t_allows_commit
-
-# ── 4. SessionStart hook ───────────────────────────────────────────────────────
-
-section "4. SessionStart hook"
-
-# Run session-start.sh in a project dir with a fake HOME and a PATH whose
-# doctier is a stub that records its calls and "decrypts" .rubstack/.
-run_session_start() {
-  local proj="$1"; shift
-  env -i PATH="$STUB_BIN:/usr/bin:/bin" HOME="$FAKE_HOME" \
-    CLAUDE_PLUGIN_ROOT="$ROOT" CLAUDE_PROJECT_DIR="$proj" CLAUDE_ENV_FILE="$FAKE_HOME/env" "$@" \
-    bash "$HOOKS/session-start.sh"
+# Run doctier-unlock.sh in a project with a fake HOME. STUB_BIN has a doctier
+# that records its calls and "decrypts" .rubstack/.
+unlock_in() {
+  local proj="$1" home="$2" bin="$3"; shift 3
+  (cd "$proj" && env -i PATH="$bin:/usr/bin:/bin" HOME="$home" "$@" \
+    bash "$ROOT/skills/_shared/scripts/doctier-unlock.sh" 2>&1)
 }
 
-STUB_BIN=$(tmpdir); FAKE_HOME=$(tmpdir)
+STUB_BIN=$(tmpdir)
 cat > "$STUB_BIN/doctier" <<'STUB'
 #!/usr/bin/env bash
-echo "$* key=${DOCTIER_SSH_KEY:-}" >> "$HOME/doctier.log"
+echo "$*" >> "$HOME/doctier.log"
 if [ "$1" = unlock ]; then
   for f in $(git ls-files .rubstack); do echo "plaintext" > "$f"; done
 fi
@@ -235,112 +253,40 @@ new_project() {
 }
 FAKE_KEY=$(printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n' | base64 | tr -d '\n')
 
-# Rules live in the skills that apply them; nothing global is injected.
-t_no_global_rules() { [ ! -e "$ROOT/rules" ] && local out && out=$(run_session_start "$(tmpdir)") && [ -z "$out" ]; }
-t_no_key_no_doctier() {
-  rm -f "$FAKE_HOME/doctier.log"; local p; p=$(new_project)
-  run_session_start "$p" >/dev/null; [ ! -f "$FAKE_HOME/doctier.log" ]
+t_plain_repo_untouched() {
+  local p h; p=$(new_project); h=$(tmpdir); rm "$p/.doctier.yml"
+  unlock_in "$p" "$h" "$STUB_BIN" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" && [ -z "$(ls -A "$h")" ]
 }
 t_key_unlocks() {
-  rm -f "$FAKE_HOME/doctier.log" "$FAKE_HOME/env"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" | grep 'decrypted .rubstack/' >/dev/null \
-    && grep -q '^unlock key=.*rubstack_doctier' "$FAKE_HOME/doctier.log" \
-    && grep -q 'DOCTIER_SSH_KEY' "$FAKE_HOME/env" \
-    && [ "$(stat -c %a "$FAKE_HOME/.ssh/rubstack_doctier" 2>/dev/null || stat -f %Lp "$FAKE_HOME/.ssh/rubstack_doctier")" = 600 ] \
+  local p h k; p=$(new_project); h=$(tmpdir); k="$h/.ssh/id_ed25519"
+  unlock_in "$p" "$h" "$STUB_BIN" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" \
+    && [ "$(tr '\n' ' ' < "$h/doctier.log")" = "init unlock " ] \
+    && [ "$(stat -c %a "$k" 2>/dev/null || stat -f %Lp "$k")" = 600 ] \
     && grep -q plaintext "$p/.rubstack/product/product.md"
 }
-t_bad_key_reported() {
-  rm -f "$FAKE_HOME/.ssh/rubstack_doctier"; local p; p=$(new_project)
-  run_session_start "$p" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5" | grep 'not a base64-encoded private key' >/dev/null
+t_existing_key_kept() {
+  local p h; p=$(new_project); h=$(tmpdir); mkdir "$h/.ssh"; echo mine > "$h/.ssh/id_ed25519"
+  unlock_in "$p" "$h" "$STUB_BIN" RUBSTACK_DOCTIER_KEY="$FAKE_KEY" && [ "$(cat "$h/.ssh/id_ed25519")" = mine ]
 }
-t_always_exit_0() { run_session_start /nonexistent >/dev/null; }
-t_status_from_tests() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p tests/acceptance \
-    && printf "test('given x, when y, then z', () => {})\n" > tests/acceptance/done.spec.ts \
-    && printf "test.fails('given x, when y, then z', () => {})\n" > tests/acceptance/todo.spec.ts \
-    && printf "@pytest.mark.xfail(strict=True)\ndef test_x(): pass\n" > tests/acceptance/test_later.py \
-    && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q 'Features : 1 done · 2 pending · 0 without tests' <<<"$out" && grep -q 'Next     : /implement$' <<<"$out"
+t_bad_key_fails() {
+  local p h out; p=$(new_project); h=$(tmpdir)
+  ! out=$(unlock_in "$p" "$h" "$STUB_BIN" RUBSTACK_DOCTIER_KEY="bm90LWEta2V5") \
+    && grep -q 'not a base64-encoded private key' <<<"$out" && [ ! -e "$h/.ssh/id_ed25519" ]
 }
-t_status_per_feature_across_runners() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p tests/acceptance supabase/tests/acceptance supabase/functions/tests/acceptance .maestro/acceptance \
-    && printf "test('given a', () => {})\n" > tests/acceptance/share.test.ts \
-    && printf "appId: x\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/share.yaml \
-    && printf "test('given b', () => {})\n" > tests/acceptance/login.test.ts \
-    && printf "SELECT plan(1);\nSELECT ok(true);\n" > supabase/tests/acceptance/login.sql \
-    && printf "SELECT todo_start('pending');\nSELECT ok(false);\nSELECT todo_end();\n" > supabase/tests/acceptance/quota.sql \
-    && printf "Deno.test({ name: 'given c', ignore: true, fn() {} })\n" > supabase/functions/tests/acceptance/upload.test.ts \
-    && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q 'Features : 1 done · 3 pending · 0 without tests' <<<"$out"
-}
-# One Maestro flow per criterion: <slug>.<criterion>.yaml all count for <slug>.
-t_status_maestro_flow_per_criterion() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p tests/acceptance .maestro/acceptance \
-    && printf "test('given a', () => {})\n" > tests/acceptance/share.test.ts \
-    && printf "appId: x\nname: given b\n---\n- launchApp\n" > .maestro/acceptance/share.given-b.yaml \
-    && printf "appId: x\nname: given c\ntags: [pending]\n---\n- launchApp\n" > .maestro/acceptance/share.given-c.yaml \
-    && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q 'Features : 0 done · 1 pending · 0 without tests' <<<"$out"
-}
-t_next_dev_plan() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p tests/acceptance .rubstack/product \
-    && touch .rubstack/product/product.md \
-    && printf -- '## Phase 1: Core\n- [ ] `csv-export` CSV export\n- [ ] `share_link` Share\n- [x] `login` Login\n' > .rubstack/product/roadmap.md \
-    && printf "test('given x', () => {})\n" > tests/acceptance/test_share_link.py \
-    && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q '1 done · 0 pending · 1 without tests' <<<"$out" && grep -q 'Next     : /dev-plan$' <<<"$out"
-}
-t_next_ideate() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack && touch .rubstack/.keep && git add -A)
-  run_session_start "$d" | grep 'Next     : /ideate' >/dev/null
-}
-t_legacy_docs_flagged() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack/adr .rubstack/product && touch .rubstack/adr/0001-x.md .rubstack/product/product.md && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q 'engineering docs to dissolve: .rubstack/adr$' <<<"$out" && grep -q 'Next     : /migrate-docs$' <<<"$out"
-}
-t_kept_ops_docs_not_flagged() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack/engineering .rubstack/qa .rubstack/product \
-    && touch .rubstack/engineering/release-runbook.md .rubstack/qa/accounts.md .rubstack/product/product.md && git add -A)
-  local out; out=$(run_session_start "$d")
-  ! grep -q 'to dissolve' <<<"$out" && ! grep -q 'Next     : /migrate-docs' <<<"$out"
-}
-t_harness_feature_specs_flagged() {
-  local d; d=$(tmpdir)
-  (cd "$d" && git init -q && mkdir -p .rubstack/engineering/features .rubstack/product \
-    && touch .rubstack/engineering/features/export.md .rubstack/product/product.md && git add -A)
-  local out; out=$(run_session_start "$d")
-  grep -q 'engineering docs to dissolve: .rubstack/engineering/features$' <<<"$out" && grep -q 'Next     : /migrate-docs$' <<<"$out"
+t_no_doctier_fails() {
+  local p h out; p=$(new_project); h=$(tmpdir)
+  ! out=$(unlock_in "$p" "$h" "$h") && grep -q 'doctier is not installed' <<<"$out"
 }
 
-check "Injects no global rules (empty output outside a project)" t_no_global_rules
-check "Without RUBSTACK_DOCTIER_KEY, doctier is untouched" t_no_key_no_doctier
-check "With the key, writes it 0600 and unlocks .rubstack/" t_key_unlocks
-check "Reports a malformed key"                          t_bad_key_reported
-check "Exits 0 even when the project dir is missing"     t_always_exit_0
-check "Reads feature status from acceptance test markers" t_status_from_tests
-check "Suggests /dev-plan for roadmap slugs without tests" t_next_dev_plan
-check "Suggests /ideate when there are no product docs"   t_next_ideate
-check "Counts status per feature across runners (pgTAP, Deno, Maestro)" t_status_per_feature_across_runners
-check "One Maestro flow per criterion counts for its feature" t_status_maestro_flow_per_criterion
-check "Flags pre-0.2.0 engineering docs for /migrate-docs" t_legacy_docs_flagged
-check "Leaves kept operational docs alone (runbooks, QA accounts)" t_kept_ops_docs_not_flagged
-check "Flags harness-era per-feature specs (engineering/features/)" t_harness_feature_specs_flagged
+check "Leaves a repo without .doctier.yml alone"         t_plain_repo_untouched
+check "With the cloud key, writes it 0600, inits and unlocks" t_key_unlocks
+check "Never overwrites an existing SSH key"             t_existing_key_kept
+check "Fails on a malformed key and leaves none behind"  t_bad_key_fails
+check "Fails when doctier is missing"                    t_no_doctier_fails
 
-# ── 5. Acceptance tests ────────────────────────────────────────────────────────
+# ── 4. Acceptance tests ────────────────────────────────────────────────────────
 
-section "5. Acceptance tests"
+section "4. Acceptance tests"
 
 DIFF="$ROOT/skills/_shared/scripts/acceptance-diff.sh"
 acc_repo() {
@@ -682,7 +628,7 @@ check "acceptance-diff flags shared setup in a deleted all-moved file" t_diff_mo
 check "acceptance-diff compares semantic decorators on a moved stub" t_diff_moved_semantic_decorator_flagged
 check "acceptance-diff ignores commented-out declarations as destinations" t_diff_move_ignores_commented_destination
 
-# ── 6. Metrics collector ───────────────────────────────────────────────────────
+# ── 5. Metrics collector ───────────────────────────────────────────────────────
 
 section "5. Metrics collector"
 

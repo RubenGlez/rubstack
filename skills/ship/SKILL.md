@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Release: pre-flight, version and tag, changelog, deploy and a live check.
+description: "Release: pre-flight, version and tag, changelog, deploy and a live check."
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,7 @@ Verify the project is releasable:
 - Open issues: acceptance tests still marked as expected failures ([acceptance-tests.md](../_shared/acceptance-tests.md)) on a feature the release includes. If there are any, list them by test name and ask whether to ship anyway. Pending features not in this release are fine.
 - User docs: the README (and any `docs/`) describes what this release ships. If a shipped feature is missing or an old behavior is still described, fix it in a commit before the release commit ([writing.md](../_shared/writing.md)).
 - `git status` — working tree must be clean and on the main (or designated release) branch. Uncommitted changes block the release.
-- If `.doctier.yml` exists: run `doctier check`. A non-zero exit means a misclassified or plaintext-committed doc — this blocks the release.
+- If `.doctier.yml` exists: [unlock the docs](../_shared/doc-store.md#unlock-before-use), then run `doctier check`. A non-zero exit means a misclassified or plaintext-committed doc — this blocks the release.
 - Run the project's static checks and test suite one final time. Any failure blocks the release.
 - For **tag-triggered pipelines** (EAS Workflows, GitHub Actions releases, etc.): confirm the most recent pipeline run on the main branch passed before tagging. A broken pipeline consumes a version number — every retry needs a new tag. If the last run failed, investigate and fix the pipeline config in a commit *before* the release commit, then verify it passes. Where the tooling supports it, validate the pipeline config locally before committing (e.g. `eas build --dry-run` for EAS, schema linters for GitHub Actions) — a config validation error caught locally is cheaper than a burned version number.
 - **License**: a public repo should carry a license file. If no `LICENSE` / `LICENSE.md` / `LICENSE.txt` exists, offer to add one — recommend MIT (fill in the author name and current year) but let the user choose another or decline. Never pick a license silently; it is a legal decision. This does not block the release — if the user declines, proceed and record the choice in `AGENTS.md` under "Release" (e.g. "intentionally unlicensed") so future runs don't re-ask.

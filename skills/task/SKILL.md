@@ -55,7 +55,7 @@ The tests are the spec, so the change isn't finished until they say what the pro
 - **Behavior change**: the acceptance test now asserts the new behavior, keeping the Given/When/Then name. Its commit body says what changed and why (`Why: due dates now reset on duplication; users kept shipping stale ones`). This is the only class allowed to change an existing assertion.
 - **Micro-feature**: a new acceptance file, or new tests in the closest feature's file, for what you just verified.
 - A non-obvious choice gets a `Why:` body ([git-workflow.md](../_shared/git-workflow.md)).
-- Touch `.rubstack/product/roadmap.md` only if the change alters something the roadmap states.
+- Touch `.rubstack/product/roadmap.md` only if the change alters something the roadmap states ([unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`).
 - If a README or other public doc describes the old behavior, update it ([writing.md](../_shared/writing.md)).
 
 ## Step 5: Report and recommend

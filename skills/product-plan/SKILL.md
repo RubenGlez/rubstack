@@ -15,7 +15,7 @@ Say which scope you're in before Step 2.
 
 ## Step 1: Read the project
 
-Before asking anything, gather all available context:
+Before asking anything, gather all available context. To read the docs under `.rubstack/`, [unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`.
 
 **Ideation output** — read `.rubstack/product/idea.md` if it exists:
 - Extract: concept, problem, market landscape, competitor list, viability verdict
@@ -71,7 +71,7 @@ Work through the dimensions for your scope in order; skip any already answered. 
 
 ### Doc store setup (once per repo)
 
-Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): private repos keep `.rubstack/` in plaintext, public repos encrypt it with doctier. Skip it if `.rubstack/` is already tracked. If `.rubstack/` exists but is untracked, run `/migrate-docs` first.
+Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): private repos keep `.rubstack/` in plaintext, public repos encrypt it with doctier. If `.rubstack/` is already tracked, only [unlock it](../_shared/doc-store.md#unlock-before-use). If `.rubstack/` exists but is untracked, run `/migrate-docs` first.
 
 ### One change
 

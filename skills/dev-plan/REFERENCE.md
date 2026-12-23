@@ -13,7 +13,7 @@
 - What storage layer? Relational, document, key-value, file-based, or none?
 
 ### 3. Key libraries and tools
-- For each major product feature in the roadmap, what specific library or tool handles it? Pick its latest stable version, and check current docs with Context7 if available.
+- For each major product feature in the roadmap, what specific library or tool handles it? Pick its latest stable version, and check its current official docs.
 - What's the testing approach: which runner, and which driver reaches the user-facing surface for acceptance tests (Playwright for web, a PTY or plain process for a CLI, HTTP for an API, the exported API for a library)? Which criteria need another runner: the server's (pgTAP, Deno) for database rules and functions, an end-to-end one (Maestro for mobile, Playwright for web) for what only the running app shows? Set up each runner a must-have needs ([acceptance-tests.md](../_shared/acceptance-tests.md#where-they-live)).
 - What build, bundling, or deployment tooling is needed?
 
@@ -97,7 +97,7 @@ components:
 One paragraph on the visual register.
 ```
 
-Validate after writing: `npx @google/design.md@0.2.0 lint DESIGN.md`. If the stack has a token format (Tailwind theme, CSS variables), generate it from DESIGN.md rather than keeping two copies by hand.
+Validate after writing: `npx --yes @google/design.md@0.2.0 lint DESIGN.md`, and add that command to the project's lint step so CI checks every later edit. If the stack has a token format (Tailwind theme, CSS variables), generate it from DESIGN.md rather than keeping two copies by hand.
 
 ## Acceptance test brief
 

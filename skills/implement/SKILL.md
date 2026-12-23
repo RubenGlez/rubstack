@@ -12,6 +12,7 @@ A feature's spec is its acceptance tests ([acceptance-tests.md](../_shared/accep
 
 Subagents start with no conversation context but have full repo access. Your job is to orient them with pointers, not to transcribe files into their prompts.
 
+- The product docs below; [unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`.
 - `.rubstack/product/roadmap.md`: the phases and each must-have's slug. The current phase is the lowest one with a pending feature.
 - The acceptance tests: `[test tree]/acceptance/<slug>.*` for each feature in the phase. Pending = still marked.
 - `.rubstack/product/product.md` (Vocabulary) and the domain types in code: the names to use.
@@ -55,7 +56,7 @@ Wait for confirmation and for answers to the blocking questions.
 
 Each subagent implements ONE feature end-to-end, from the user-facing entry point (UI, CLI command, API endpoint) to storage, and only what this feature needs at each layer. Each feature is demoable the moment its agent finishes.
 
-Subagent worktrees go under `.claude/worktrees/`. Before spawning, make sure that path is gitignored (`grep -qxF '.claude/worktrees/' .gitignore || echo '.claude/worktrees/' >> .gitignore`) so an interrupted run can't leave worktrees for a later `git add`.
+Each subagent works in its own worktree: set them up per [subagent-worktrees.md](../_shared/subagent-worktrees.md).
 
 Spawn one subagent per AFK feature with the prompt in [REFERENCE.md](REFERENCE.md). Blocking features go first, sequentially; the rest run in parallel.
 
@@ -75,7 +76,7 @@ Each slice passed alone; the merged tree hasn't been run. Run the static checks 
 - A merge broke something the slices didn't (a duplicate symbol, a type mismatch across the seam, a missing import, a sibling's acceptance test) → fix it minimally, at the seam. Don't redesign a feature here.
 - The breakage needs real design work → revert that feature's merge, leaving its tests marked, and report it blocked.
 
-Then check that no slice bought its pass by weakening a test: run [`acceptance-diff.sh`](../_shared/scripts/acceptance-diff.sh) with the commit you were on before Step 5's first merge (`bash <path to this skill>/../_shared/scripts/acceptance-diff.sh <base>`). Any `WEAKENED` line means that feature isn't done: revert its merge. For each `DONE` line, read the file and confirm its tests drive the real surface, not a stub or an internal; if one doesn't, revert that merge too. A `DONE` on an end-to-end flow (`.maestro/`, `e2e/`) is not a slice's to claim, since no subagent ran it on the real app: put its marker back; `/qa` removes it. For a second opinion on the code itself, the built-in `/code-review` reads the diff for bugs and broken AGENTS.md rules; its findings don't block, list them in Step 8.
+Then check that no slice bought its pass by weakening a test: run [`acceptance-diff.sh`](../_shared/scripts/acceptance-diff.sh) with the commit you were on before Step 5's first merge (`bash <path to this skill>/../_shared/scripts/acceptance-diff.sh <base>`). Any `WEAKENED` line means that feature isn't done: revert its merge. For each `DONE` line, read the file and confirm its tests drive the real surface, not a stub or an internal; if one doesn't, revert that merge too. A `DONE` on an end-to-end flow (`.maestro/`, `e2e/`) is not a slice's to claim, since no subagent ran it on the real app: put its marker back; `/qa` removes it. For a second opinion on the code itself, the agent's built-in review (`/code-review` in Claude Code, `/review` in Codex) reads the diff for bugs and broken AGENTS.md rules; its findings don't block, list them in Step 8.
 
 Booting the real app and walking the user's flows stays with `/qa`.
 
@@ -84,11 +85,11 @@ Booting the real app and walking the user's flows stays with `/qa`.
 There is nothing to write back: a done feature is one whose marker is gone and whose tests pass, and a blocked one still carries its marker. Remove every worktree and merged branch:
 
 ```bash
-git worktree remove .claude/worktrees/<agent-id>   # repeat for each
+git worktree remove .claude/worktrees/<name>   # repeat for each
 git branch -d <worktree-branch>                    # merged branches only
 ```
 
-Keep the branch of a blocked or aborted feature: deleting it needs `git branch -D`, which the block-dangerous-git hook stops, and would strand the work. Name it in the report.
+Keep the branch of a blocked or aborted feature: deleting it needs `git branch -D`, which throws the work away. Name it in the report.
 
 ## Step 8: User docs and report
 
@@ -99,6 +100,6 @@ Write the report as the PR body's `## Why` and `## Evidence`, and show it to the
 - Every feature: done or blocked, and the files it touched
 - Blocked: the exact reason (unclear criterion, merge conflict, integration failure, review finding) and what would unblock it
 - Seam fixes from the integration check
-- `/code-review` findings, if you ran it, as follow-ups
+- Built-in review findings, if you ran it, as follow-ups
 
 Recommend: all AFK done → "Run /qa to verify Phase [N] on the real app." HITL pending → "Answer [question] to unblock [feature]." Blocked → "Resolve the blockers above first."

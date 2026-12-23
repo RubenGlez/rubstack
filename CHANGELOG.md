@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**Breaking: the plugin ships no hooks.** Nothing runs on its own in your sessions any more; each rule moved to the skill that applies it.
+
+- Git commands that throw work away are a rule in [git-workflow.md](skills/_shared/git-workflow.md) for the skills that commit. Nothing blocks them outside those skills.
+- `/prototype` gitignores `_prototype-*` and `_spike/` before writing the first file.
+- `/dev-plan` adds the `DESIGN.md` lint to the project's own lint step.
+- Encrypted `.rubstack/` docs are unlocked by the skill that needs them, with `doctier-unlock.sh` ([doc-store.md](skills/_shared/doc-store.md)). In the cloud it writes `RUBSTACK_DOCTIER_KEY` to `~/.ssh/id_ed25519` when no key is there.
+- The session-start status (features done and pending, next skill) is gone: each workflow skill already names the next one.
+
+**Works in Codex too.** Install it with `codex plugin marketplace add RubenGlez/rubstack` and `codex plugin add rubstack@rubstack`, and call skills with `$`.
+
+- Manual skills are manual in Codex as well (`agents/openai.yaml`).
+- Skills no longer name Claude Code's tools. Where the agent can't isolate a subagent, `/implement` and `/interrogate` create its worktree with git ([subagent-worktrees.md](skills/_shared/subagent-worktrees.md)).
+- `/metrics` stays Claude Code only, because its state lives in a Claude Artifact, and says so.
+- The repo's `write-a-skill` moved to `.agents/skills`, linked from `.claude/skills`.
+
 ## 0.3.1 — 2026-12-17
 
 - `acceptance-diff.sh` reports a pending test that moved to the runner that can check it as MOVED, not WEAKENED, when its criterion's name is in another acceptance file. A file whose criteria all moved is MOVED too, whatever the runner it leaves (a test, a Maestro flow, a pgTAP assertion). Only a declared name counts: a test's name, a Deno or Maestro `name:`, or a pgTAP description. Its lines leave the comparison only when they are plainly a stub (no check in them) or a pgTAP assertion alone on its lines; anything else stays compared, so an unclear case errs toward WEAKENED. A criterion that vanished, or is covered under another name, still shows as WEAKENED, and pgTAP's `plan(n)` count is no longer compared.

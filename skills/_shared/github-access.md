@@ -1,13 +1,13 @@
 # GitHub access
 
-rubstack runs both on your machine and in Claude Code cloud sessions, and GitHub access differs between them. Pick the route once per run:
+rubstack runs both on your machine and in cloud sessions, and GitHub access differs between them. Pick the route once per run:
 
 ```bash
 gh auth status >/dev/null 2>&1 && echo gh || echo mcp
 ```
 
 - **`gh`** — the CLI is authenticated (normally on your machine). Use the `gh` commands the skill names.
-- **`mcp`** — no authenticated CLI (normally a cloud session, where `gh` can only search). Use the GitHub MCP tools (`mcp__github__*`; load them with ToolSearch if they are deferred). Do not ask the user to authenticate `gh` in a cloud session.
+- **`mcp`** — no authenticated CLI (normally a cloud session, where `gh` can only search). Use the GitHub MCP tools (`mcp__github__*`; if the agent lists them without loading them, load them first). Do not ask the user to authenticate `gh` in a cloud session.
 
 | Need | `gh` | GitHub MCP |
 |---|---|---|

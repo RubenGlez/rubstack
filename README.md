@@ -1,8 +1,10 @@
 # rubstack
 
-Rubén's software factory for Claude Code: a chain of skills that takes a product from idea to shipped release, plus guard hooks. The code is the documentation: specs are acceptance tests, constraints are checks, and every decision's reason is in the commit that made it. It runs the same on your machine and in [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web). It started as a Claude Code–only rework of [harness](https://github.com/RubenGlez/harness).
+Rubén's software factory for Claude Code and Codex: a chain of skills that takes a product from idea to shipped release. The code is the documentation: specs are acceptance tests, constraints are checks, and every decision's reason is in the commit that made it. It runs the same on your machine and in [Claude Code cloud sessions](https://code.claude.com/docs/en/claude-code-on-the-web). It started as a rework of [harness](https://github.com/RubenGlez/harness).
 
 ## Install
+
+### Claude Code
 
 1. In [claude.ai → Customize → Plugins](https://claude.ai/customize/plugins), choose **Add → Add marketplace** and enter `RubenGlez/rubstack`.
 2. Add the `rubstack` plugin and turn on **Sync automatically**.
@@ -10,7 +12,23 @@ Rubén's software factory for Claude Code: a chain of skills that takes a produc
 
 Signed in with an API key instead? Install per machine: `/plugin install rubstack --marketplace RubenGlez/rubstack`.
 
-Call skills by name (`/implement`); use `/rubstack:implement` only on a name clash. To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`; the repo's own `/write-a-skill` covers adding a skill.
+### Codex
+
+```bash
+codex plugin marketplace add RubenGlez/rubstack
+```
+
+```bash
+codex plugin add rubstack@rubstack
+```
+
+Codex works from its own copy. To update it, run `codex plugin marketplace upgrade rubstack` and the second command again.
+
+### Use
+
+Call skills by name: `/implement` in Claude Code (`/rubstack:implement` only on a name clash), `$rubstack:implement` in Codex. These docs and the skills themselves write `/implement` for both. All skills work in both agents except `/metrics`, which needs Claude Code.
+
+To work on rubstack itself, run `claude --plugin-dir /path/to/rubstack`, or add the folder as a Codex marketplace. The repo's own `write-a-skill` covers adding a skill.
 
 Only `/task` and `/why` fire on their own from what you say ("fix X", "why is Y like this"). Every other skill runs when you type its name, so the plugin costs almost no context in sessions that don't use it.
 
@@ -32,7 +50,7 @@ Where to start:
 - **Code but no docs:** `/product-plan` (it reads the codebase first). Scattered docs: `/migrate-docs` first.
 - **New feature on a shipped product:** `/product-plan` for that one change, then `/dev-plan`.
 - **Bug fix, tweak, small feature:** `/task`. It escalates to `/product-plan` if the change is bigger than it looked.
-- **Not sure:** start a session; the status box at the top names the next skill.
+- **Not sure:** each skill ends by naming the next one.
 
 | Skill | What it does | Writes |
 |---|---|---|
@@ -75,17 +93,13 @@ There are no architecture docs, ADRs, spec files or QA reports. Projects that ha
 `.rubstack/product/` storage:
 
 - **Private repos:** plain files, nothing to set up.
-- **Public repos:** encrypted with [doctier](https://github.com/RubenGlez/doctier); `/ideate`, `/product-plan` and `/migrate-docs` set it up. A fresh clone needs `doctier init` and `doctier unlock` once.
+- **Public repos:** encrypted with [doctier](https://github.com/RubenGlez/doctier); `/ideate`, `/product-plan` and `/migrate-docs` set it up. In a fresh clone, the skills that use the docs unlock them first.
 
 Before making a private repo public, purge `.rubstack/` from its history: old commits hold it in plaintext. In a public repo, commit bodies are public too: product strategy stays in `.rubstack/product/`.
 
-## Hooks
-
-- **Guards:** block irreversible git commands and commits of prototype code.
-- **Design lint:** checks `DESIGN.md` after each edit.
-- **Session start:** shows features done, pending and without tests, names the next skill, flags old engineering docs, and, in the cloud, decrypts `.rubstack/` in public repos.
-
 ## Cloud sessions
+
+This section is about Claude Code; rubstack is untested in Codex cloud.
 
 `gh` is not authenticated in the cloud, so skills use the GitHub MCP tools instead ([github-access.md](skills/_shared/github-access.md)). Fleet-wide skills only reach repos attached to the session, and Dependabot alerts are unavailable.
 
@@ -107,7 +121,7 @@ In claude.ai/code → environment → Edit, on a **personal** environment:
 
 ## Metrics
 
-`/metrics` keeps its state (config, bets, weekly snapshots) in the database of a private Artifact titled "rubstack metrics", never in a repo. Each run pulls it to `~/.rubstack/metrics` with ArtifactData, runs `skills/metrics/scripts/weekly.sh`, and pushes the new snapshot and any state changes back. A weekly cloud Routine whose prompt does that pull and push runs it without GitHub access; run `/metrics` locally at least every 14 days so GitHub traffic data isn't lost.
+Claude Code only. `/metrics` keeps its state (config, bets, weekly snapshots) in the database of a private Artifact titled "rubstack metrics", never in a repo. Each run pulls it to `~/.rubstack/metrics` with ArtifactData, runs `skills/metrics/scripts/weekly.sh`, and pushes the new snapshot and any state changes back. A weekly cloud Routine whose prompt does that pull and push runs it without GitHub access; run `/metrics` locally at least every 14 days so GitHub traffic data isn't lost.
 
 ## Credits
 

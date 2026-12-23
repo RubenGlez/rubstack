@@ -15,9 +15,15 @@ Encryption only exists to keep business strategy and competitor research out of 
 
 **Which mode is this repo in?** `[ -f .doctier.yml ] && echo encrypted || echo plain`. Skills branch on that file, not on a fresh visibility lookup.
 
+## Unlock before use
+
+Encrypted mode only. A fresh clone holds ciphertext and has no git filter, so a doc written there would be **committed in plaintext to a public repo**. Before reading or writing anything under `.rubstack/`, run [`scripts/doctier-unlock.sh`](scripts/doctier-unlock.sh) from the project (`bash <path to this folder>/scripts/doctier-unlock.sh`). It configures the filter and decrypts the docs, installing doctier and its key first in a cloud session that has `RUBSTACK_DOCTIER_KEY`. In a plain repo it does nothing, and re-running it is safe.
+
+If it exits non-zero, tell the user its message. Go on without the product docs if the task allows it, but don't write or commit anything under `.rubstack/`.
+
 ## Setup (once per repo)
 
-Run this before writing the first `.rubstack/` doc. Skip it if `.rubstack/` is already tracked (`git ls-files .rubstack` is not empty).
+Run this before writing the first `.rubstack/` doc. If `.rubstack/` is already tracked (`git ls-files .rubstack` is not empty), skip it and [unlock](#unlock-before-use) instead.
 
 1. **Find the visibility.** With `gh` (see [github-access.md](github-access.md)): `gh repo view --json visibility -q .visibility`. In a cloud session: `gh api -X GET search/repositories -f q="repo:<owner>/<name>" --jq '.items[0].private'`. If the repo has no remote yet, ask the user whether it will be public; default to plain.
 2. **Public → encrypted mode.** Run [doctier-bootstrap.md](doctier-bootstrap.md), then go to step 4.

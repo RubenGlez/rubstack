@@ -33,9 +33,9 @@ This skill is _informed_ by the project's domain model. The domain types and the
 
 ### 1. Explore
 
-Read the domain types and the Vocabulary in `.rubstack/product/product.md`. For the area you're touching, note the checks that pin its structure (import rules, architecture tests) and run [/why](../why/SKILL.md) on anything that looks deliberately shaped.
+Read the domain types and the Vocabulary in `.rubstack/product/product.md` ([unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`). For the area you're touching, note the checks that pin its structure (import rules, architecture tests) and run [/why](../why/SKILL.md) on anything that looks deliberately shaped.
 
-Then use the Agent tool with `subagent_type=Explore` to walk the codebase. Don't follow rigid heuristics — explore organically and note where you experience friction:
+Then have a read-only subagent walk the codebase (`Explore` in Claude Code). Don't follow rigid heuristics — explore organically and note where you experience friction:
 
 - Where does understanding one concept require bouncing between many small modules?
 - Where are modules **shallow** — interface nearly as complex as the implementation?

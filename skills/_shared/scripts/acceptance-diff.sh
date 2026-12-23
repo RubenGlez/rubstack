@@ -16,8 +16,9 @@
 
 set -uo pipefail
 base="${1:?usage: acceptance-diff.sh <base-ref>}"
-# shellcheck source=acceptance-lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/acceptance-lib.sh"
+# A file is pending while it carries the runner's expected-failure marker
+# (skills/_shared/acceptance-tests.md).
+PENDING_RE='test\.fail\(|\.failing\(|\.fails\(|xfail|#\[ignore|\.skip\(|t\.Skip\(|todo_start\(|ignore: *true|tags: *\[ *pending *\]'
 
 git rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "unknown ref: $base" >&2; exit 2; }
 

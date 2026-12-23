@@ -18,7 +18,7 @@ Standalone skill: callable any time. `/qa` also calls it for risky features.
 
 ## Step 2: Fan out
 
-Spawn three adversaries in one message with the Agent tool (`subagent_type: general-purpose`, `isolation: worktree`). Each gets the scope, the intent, the patch path if any, its lens, and the brief below. If the runtime lets you choose models, give one adversary a different model from the others; diverse models find different bugs.
+Launch three general-purpose subagents at once as adversaries, each in its own worktree ([subagent-worktrees.md](../_shared/subagent-worktrees.md)). Each gets the scope, the intent, the patch path if any, its lens, and the brief below. If the runtime lets you choose models, give one adversary a different model from the others; diverse models find different bugs.
 
 | Adversary | Lens |
 |---|---|

@@ -12,7 +12,7 @@ The output is code, not documents. Architecture is the scaffold, constraints are
 
 Before asking anything, gather context from three sources.
 
-**Product docs**: `.rubstack/product/product.md` (what's being built, for whom, and its Vocabulary), `roadmap.md` (must-haves per phase), `ux.md` (workflows and design direction), `competitors.md` (technical benchmarks).
+**Product docs**: `.rubstack/product/product.md` (what's being built, for whom, and its Vocabulary), `roadmap.md` (must-haves per phase), `ux.md` (workflows and design direction), `competitors.md` (technical benchmarks). To read or write them, [unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`.
 
 **Codebase**: README.md and AGENTS.md; the manifests and the stack already in use; what's built, stubbed or absent; the test runner and any `acceptance/` folder; the static checks and CI that already gate the code.
 

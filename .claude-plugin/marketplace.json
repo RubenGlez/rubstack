@@ -1,16 +1,16 @@
 {
   "name": "rubstack",
-  "description": "Rubén's software factory for Claude Code",
+  "description": "Rubén's software factory for Claude Code and Codex",
   "owner": {
     "name": "Ruben Glez"
   },
   "plugins": [
     {
       "name": "rubstack",
-      "description": "Rubén's software factory for Claude Code: idea-to-ship skill chain and guard hooks, for local and cloud sessions",
+      "description": "Rubén's software factory for Claude Code and Codex: idea-to-ship skill chain",
       "source": "./",
       "category": "productivity",
-      "tags": ["skills", "workflow", "hooks"]
+      "tags": ["skills", "workflow"]
     }
   ]
 }

@@ -3,6 +3,8 @@
 Every skill that commits, pushes or opens a pull request follows these rules.
 
 - Never push to the default branch unless the user explicitly asks; work on a branch and open a PR. A `/ship` release is that explicit ask for its version bump and tag.
+- Never run a git command that throws work away unless the user asked for that exact operation: a force push (`--force`, `-f`, a `+refspec`), `reset --hard`, `clean -f`, `branch -D`, `checkout .`, `restore .`, `stash drop` or `clear`, `reflog expire`. If one looks necessary, say what it would discard and ask.
+- Never commit prototype code (`_prototype-*`, `_spike/`): `/prototype` gitignores it and deletes it.
 - Never add `Co-Authored-By` lines to commit messages or PR descriptions.
 - Merge a PR only after its checks pass: `gh pr checks <number> --watch --fail-fast`, or the GitHub MCP route in a cloud session ([github-access.md](github-access.md)). Never use `gh pr merge --admin` or `git push --no-verify`.
 

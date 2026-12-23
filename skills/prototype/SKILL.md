@@ -32,6 +32,7 @@ Confirm the question with the user before proceeding.
 
 Rules — these are not optional:
 - **Mark as temporary**: name files `_prototype-[slug]` or place in a `_spike/` folder near the target location
+- **Never committed**: before creating the first file, make sure `.gitignore` has the lines `**/_prototype-*` and `**/_spike/**`, and never `git add -f` past them
 - **Single entry point**: one command to run, matching the project's existing conventions
 - **In-memory state**: no persistence unless the prototype specifically tests database behaviour
 - **Speed over quality**: no tests, no abstractions, minimal error handling

@@ -114,7 +114,7 @@ Wait for explicit confirmation. Do not write any files until the user approves.
 
 ### Doc store setup (once per repo)
 
-Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md) unless `.rubstack/` is already tracked (Step 0 handled legacy layouts): plain mode for private repos, doctier encryption for public ones.
+Run "Setup" in [../_shared/doc-store.md](../_shared/doc-store.md): plain mode for private repos, doctier encryption for public ones. If `.rubstack/` is already tracked (Step 0 handled legacy layouts), only [unlock it](../_shared/doc-store.md#unlock-before-use).
 
 ### Spawn the migration subagents
 

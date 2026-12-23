@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 A closed loop over the whole fleet: measure, judge, bet, then score the bet next time. Read [REFERENCE.md](REFERENCE.md) for data-source detail, the verdict rules, and the record schemas.
 
+**Claude Code only.** Its state lives in a private Claude Artifact, which other agents can't read or write. In any other agent, say so and stop.
+
 This is a standalone skill. It never ends with "run the next workflow skill"; it hands off per product.
 
 ## Operating contract
@@ -80,7 +82,7 @@ Confounders matter: if an external event plausibly explains the movement, say so
 
 ## Step 4: Traction
 
-For each `product` role, read its `.rubstack/product/product.md` for who it is for and what it is trying to be, then read its numbers from the snapshot against earlier snapshots.
+For each `product` role, read its `.rubstack/product/product.md` ([unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`) for who it is for and what it is trying to be, then read its numbers from the snapshot against earlier snapshots.
 
 Products whose declared purpose is a showcase are judged on audience signal, not on downloads. A product with no `product.md` is judged on intent inferred from its README, and every conclusion drawn from it is labelled low confidence with a suggestion to run `/product-plan`.
 

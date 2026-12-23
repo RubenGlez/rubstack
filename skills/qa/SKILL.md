@@ -16,6 +16,7 @@ When writing test steps or evaluating failures, always ask: "Is this testing wha
 
 Read:
 - The acceptance tests ([acceptance-tests.md](../_shared/acceptance-tests.md)): every unmarked file in `acceptance/` is a feature that claims to be done
+- The product docs below; [unlock them first](../_shared/doc-store.md#unlock-before-use) in a repo with `.doctier.yml`
 - `.rubstack/product/roadmap.md`: which features the phase covers
 - `.rubstack/product/ux.md`: the core user workflows to walk end-to-end
 - `AGENTS.md` and `README.md`: how to install and run the project

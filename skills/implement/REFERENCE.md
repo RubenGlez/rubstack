@@ -29,8 +29,8 @@ Implement the feature as a vertical slice:
   code, comments or formatting, and remove only what your own change left unused
 - No speculative abstractions, options or configurability the tests don't ask for
 - When adding a library, use its latest stable version and the repo's package
-  manager (pnpm for new JavaScript projects); check its current API with Context7
-  if available
+  manager (pnpm for new JavaScript projects); check its current API in the
+  official docs
 - Read any file before modifying it: other agents may be working in parallel
 - If you make a non-obvious choice (a library, a data shape, an approach you
   rejected), commit it with a body that has a Why: paragraph

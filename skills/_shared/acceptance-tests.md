@@ -48,7 +48,7 @@ The suite stays green while features are pending, so CI can gate on it from day 
 
 **Who removes a marker.** Whoever ran the test and saw it pass. The project's test runner and the server's runner run in CI and in `/implement`. An end-to-end flow that CI can't run (no simulator, no deployed build) is run by `/qa` against the real app, and only `/qa` removes its marker.
 
-To list pending files: `grep -rlE 'test\.fail\(|\.failing\(|\.fails\(|xfail|#\[ignore|\.skip\(|t\.Skip\(|todo_start\(|ignore: *true|tags: *\[ *pending *\]' $(git ls-files | grep -E '(^|/)acceptance/[^/]+$')`. [`scripts/acceptance-lib.sh`](scripts/acceptance-lib.sh) holds the same pattern for the SessionStart status and `acceptance-diff.sh`.
+To list pending files: `grep -rlE 'test\.fail\(|\.failing\(|\.fails\(|xfail|#\[ignore|\.skip\(|t\.Skip\(|todo_start\(|ignore: *true|tags: *\[ *pending *\]' $(git ls-files | grep -E '(^|/)acceptance/[^/]+$')`. [`scripts/acceptance-diff.sh`](scripts/acceptance-diff.sh) holds the same pattern.
 
 ## Rules for whoever touches them
 
